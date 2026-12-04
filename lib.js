@@ -1,5 +1,5 @@
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export const COLORS = ["#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#64748b"];
+export const COLORS = ["#8b5cf6", "#d946ef", "#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#64748b"];
 export const SYS = "You are Jaltron, a concise, structured study and business planning assistant. Use clear headings and bullet points.";
 const P = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10", note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",

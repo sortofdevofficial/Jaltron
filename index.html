@@ -18,12 +18,10 @@
   </section>
 
   <div id="app" class="app hidden">
+    <nav class="rail" id="rail"></nav>
     <aside class="side">
       <div class="brand"><img src="favicon.png" alt="" /><b>Jaltron</b></div>
-      <div class="ws-box">
-        <select id="ws-sel"></select>
-        <div class="row"><button class="btn sm grow" id="ws-new"><i data-i="plus"></i>Workspace</button><button class="btn sm hidden" id="ws-people"><i data-i="team"></i></button></div>
-      </div>
+      <div class="ws-head"><div class="col" style="flex:1;min-width:0"><b id="wh-n"></b><small class="muted" id="wh-s"></small></div><button class="icon hidden" id="ws-people" title="Members"><i data-i="team"></i></button></div>
       <button class="btn sm wide" id="cmd-open"><i data-i="search"></i>Search · Ctrl K</button>
       <nav id="nav">
         <button data-p="home" class="on"><i data-i="home"></i>Home</button>
@@ -109,6 +107,7 @@
       <section class="panel" id="p-set">
         <div class="bar"><h2>Settings</h2></div>
         <div class="card form">
+          <div class="row"><span class="av big" id="st-av"></span><div class="col"><button class="btn sm" id="st-ph">Change photo</button><button class="btn sm danger hidden" id="st-ph-rm">Remove</button></div></div>
           <label>Username</label><div class="row"><input id="st-un" maxlength="24" /><button class="btn primary" id="st-un-go">Update</button></div>
           <label>Theme</label><div class="seg" id="st-theme" style="margin:0"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
           <label>Accent color</label><div class="swatches" id="st-ac"></div>
@@ -151,6 +150,8 @@
   </div></dialog>
 
   <dialog id="d-cmd"><div class="dlg"><input id="cmd-in" placeholder="Search or jump to…  (notes, cards, chats, actions)" /><div id="cmd-l"></div></div></dialog>
+
+  <dialog id="d-photo"><div class="dlg" style="align-items:center;text-align:center"><h3>Add a profile photo</h3><span class="av huge" id="ph-prev"></span><input type="file" id="ph-file" accept="image/*" /><div class="row end" style="width:100%"><button class="btn" id="ph-skip">Not now</button><button class="btn primary" id="ph-save">Save photo</button></div></div></dialog>
 
   <div id="toast"></div>
   <script type="module" src="app.js"></script>

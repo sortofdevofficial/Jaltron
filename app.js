@@ -56,6 +56,7 @@ async function ensureUser(u) {
     if (v.length < 3) toast("At least 3 characters"); else if (!(await freeUn(v))) toast("That one is taken"); else { prof.un = v; await updateDoc(ref, { un: v }); }
   }
   paint();
+  if (!prof.ph) await openPhoto(true);
 }
 
 onAuthStateChanged(auth, async (u) => {
@@ -74,9 +75,10 @@ onAuthStateChanged(auth, async (u) => {
 });
 
 // ---------- appearance / settings ----------
+function setAv(el) { const ok = prof.ph && prof.ph !== "0"; el.style.backgroundImage = ok ? `url(${prof.ph})` : ""; el.textContent = ok ? "" : prof.un[0]?.toUpperCase() || "?"; }
 function paint() {
   document.documentElement.dataset.theme = prof.p.th; document.documentElement.style.setProperty("--accent", prof.p.ac);
-  $("me-un").textContent = prof.un; $("me-av").textContent = prof.un[0]?.toUpperCase() || "?"; $("st-un").value = prof.un;
+  $("me-un").textContent = prof.un; setAv($("me-av")); setAv($("st-av")); $("st-ph-rm").classList.toggle("hidden", !(prof.ph && prof.ph !== "0")); $("st-un").value = prof.un;
   [...$("st-theme").children].forEach((b) => b.classList.toggle("on", b.dataset.v === prof.p.th));
   $("st-ac").innerHTML = COLORS.map((c) => `<span class="sw ${c === prof.p.ac ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join("");
 }
@@ -109,17 +111,19 @@ function home() {
 }
 
 // ---------- workspaces ----------
+const hue = (s) => [...s].reduce((x, c) => x + c.charCodeAt(0) * 7, 0) % 360;
 function renderWs() {
-  $("ws-sel").innerHTML = `<option value="me">Personal</option>` + workspaces.map((w) => `<option value="${w.id}">${esc(w.n)}</option>`).join("");
-  $("ws-sel").value = scope; const w = curWs();
+  const w = curWs();
+  $("rail").innerHTML = `<button class="wi ${scope === "me" ? "on" : ""}" data-w="me" title="Personal">${svg("home")}</button><span class="rsep"></span>` + workspaces.map((x) => `<button class="wi ${x.id === scope ? "on" : ""}" data-w="${x.id}" title="${esc(x.n)}" style="--w:hsl(${hue(x.id)} 75% 58%)">${esc(x.n.slice(0, 2).toUpperCase())}</button>`).join("") + `<button class="wi add" id="ws-new" title="New workspace">${svg("plus")}</button>`;
+  $("wh-n").textContent = w ? w.n : "Personal"; $("wh-s").textContent = w ? `${w.m.length} member${w.m.length === 1 ? "" : "s"}` : "Just you";
   $("ws-title").textContent = w ? w.n : "Notes"; $("ws-people").classList.toggle("hidden", !w);
   document.querySelectorAll(".ws-only").forEach((b) => b.classList.toggle("hidden", !w)); $("t-sub").textContent = w ? `${w.m.length} member${w.m.length === 1 ? "" : "s"}` : "";
 }
-$("ws-sel").onchange = (e) => setScope(e.target.value);
-$("ws-new").onclick = async () => {
+$("rail").onclick = (e) => { const b = e.target.closest("button"); if (b) b.id === "ws-new" ? newWs() : setScope(b.dataset.w); };
+async function newWs() {
   const n = await ask("Name your workspace", "e.g. Study group"); if (!n) return;
   const r = await addDoc(collection(db, "w"), { n: n.slice(0, 40), o: me.uid, m: [me.uid], mu: { [me.uid]: prof.un }, ts: now() }); setScope(r.id); toast("Workspace created");
-};
+}
 function setScope(id) {
   unsubs.forEach((f) => f()); unsubs = []; scope = id; notes = []; tasks = []; cards = []; teamMsgs = []; renderWs(); renderNotes(); renderTasks(); renderTeam(); renderBoard();
   unsubs.push(onSnapshot(query(collection(base(), "n"), orderBy("ts", "desc"), limit(200)), (s) => { notes = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderNotes(); home(); }, (e) => toast(e.message)));
@@ -393,3 +397,18 @@ $("c-mic").onclick = () => {
 };
 $("e-pvb").onclick = () => { const on = $("e-pv").classList.contains("hidden"); if (on) $("e-pv").innerHTML = md($("e-b").value); $("e-pv").classList.toggle("hidden", !on); $("e-b").classList.toggle("hidden", on); };
 $("m-ren").onclick = async () => { const n = await ask("Rename workspace", "", curWs().n); if (n) { await updateDoc(base(), { n: n.slice(0, 40) }); $("m-title").textContent = n.slice(0, 40); } };
+
+// ---------- profile photo ----------
+let photoFile = null, photoFirst = false, photoRes;
+const square = async (f) => { const b = await createImageBitmap(f), s = Math.min(b.width, b.height), c = document.createElement("canvas"); c.width = c.height = 256; c.getContext("2d").drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, 256, 256); return c.toDataURL("image/jpeg", 0.88).split(",")[1]; };
+const openPhoto = (first) => new Promise((res) => { photoRes = res; photoFirst = first; photoFile = null; $("ph-file").value = ""; setAv($("ph-prev")); $("d-photo").showModal(); });
+$("d-photo").onclose = () => { if (photoFirst && !prof.ph) { prof.ph = "0"; updateDoc(doc(db, "u", me.uid), { ph: "0" }); paint(); } photoRes?.(); };
+$("ph-file").onchange = (e) => { photoFile = e.target.files[0]; if (photoFile) { $("ph-prev").style.backgroundImage = `url(${URL.createObjectURL(photoFile)})`; $("ph-prev").textContent = ""; } };
+$("ph-skip").onclick = () => $("d-photo").close();
+$("ph-save").onclick = async () => {
+  if (!photoFile) return toast("Pick a photo first"); $("ph-save").disabled = true;
+  try { const r = await api({ action: "upload_image", imageBase64: await square(photoFile) }); await updateDoc(doc(db, "u", me.uid), { ph: r.url }); prof.ph = r.url; paint(); $("d-photo").close(); toast("Photo updated"); } catch (e) { toast(e.message); }
+  $("ph-save").disabled = false;
+};
+$("st-ph").onclick = () => openPhoto(false);
+$("st-ph-rm").onclick = async () => { await updateDoc(doc(db, "u", me.uid), { ph: "0" }); prof.ph = "0"; paint(); };
