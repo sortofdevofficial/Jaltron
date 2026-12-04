@@ -3,17 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jaltron — AI Workspace</title>
+  <title>Jaltron</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- AUTH -->
   <section id="auth" class="auth">
     <div class="auth-card">
       <img src="favicon.png" alt="Jaltron" class="auth-logo" />
       <h1>Jaltron</h1>
-      <p class="muted">Your AI workspace for notes, plans and teamwork.</p>
+      <p class="muted">Notes, plans and AI — together.</p>
       <div class="seg" id="auth-seg"><button class="on" data-m="in">Sign in</button><button data-m="up">Sign up</button></div>
       <form id="auth-form">
         <input id="a-un" class="hidden" placeholder="Username" maxlength="24" />
@@ -26,145 +25,140 @@
     </div>
   </section>
 
-  <!-- APP -->
   <div id="app" class="app hidden">
     <aside class="side">
       <div class="brand"><img src="favicon.png" alt="" /><b>Jaltron</b></div>
       <div class="ws-box">
-        <label>Workspace</label>
         <select id="ws-sel"></select>
-        <div class="row">
-          <button class="btn sm" id="ws-new">＋ New</button>
-          <button class="btn sm hidden" id="ws-people">👥 Members</button>
-        </div>
+        <div class="row"><button class="btn sm grow" id="ws-new"><i data-i="plus"></i>Workspace</button><button class="btn sm hidden" id="ws-people"><i data-i="team"></i></button></div>
       </div>
+      <button class="btn sm wide" id="cmd-open"><i data-i="search"></i>Search · Ctrl K</button>
       <nav id="nav">
-        <button data-p="notes" class="on">📝 Notes</button>
-        <button data-p="chat">✨ AI Chat</button>
-        <button data-p="team" class="ws-only">💬 Team Chat</button>
-        <button data-p="agents">🤖 Agents</button>
-        <button data-p="sum">📄 Summarizer</button>
-        <button data-p="saved">🗂️ Saved Chats</button>
-        <button data-p="set">⚙️ Settings</button>
+        <button data-p="home" class="on"><i data-i="home"></i>Home</button>
+        <button data-p="notes"><i data-i="note"></i>Notes</button>
+        <button data-p="board"><i data-i="board"></i>Board</button>
+        <button data-p="chat"><i data-i="spark"></i>AI Chats</button>
+        <button data-p="team" class="ws-only"><i data-i="chat"></i>Team Chat</button>
+        <button data-p="tasks"><i data-i="task"></i>Tasks<span id="nav-badge" class="badge hidden"></span></button>
+        <button data-p="sum"><i data-i="doc"></i>Summarizer</button>
+        <button data-p="set"><i data-i="set"></i>Settings</button>
       </nav>
-      <div class="me"><span class="av" id="me-av">?</span><span id="me-un">user</span></div>
+      <div class="me"><span class="av" id="me-av">?</span><b id="me-un"></b><button class="icon" id="logout" title="Sign out"><i data-i="out"></i></button></div>
     </aside>
 
     <main class="main">
-      <!-- NOTES -->
-      <section class="panel on" id="p-notes">
-        <div class="bar">
-          <h2 id="ws-title">My Notes</h2>
-          <input id="n-search" placeholder="Search notes…" />
-          <select id="n-filter"><option value="all">All</option><option value="pin">Pinned</option><option value="self">Written</option><option value="ai">AI</option></select>
-          <button class="btn primary" id="n-new">＋ New note</button>
-          <button class="btn" id="n-ai">✨ AI note</button>
+      <section class="panel on" id="p-home">
+        <h1 id="h-hi"></h1><p class="muted" id="h-sub"></p>
+        <div class="stats" id="h-stats"></div>
+        <div class="row wrap" style="margin:1.2rem 0">
+          <button class="btn primary" data-go="note"><i data-i="plus"></i>New note</button>
+          <button class="btn" data-go="chat"><i data-i="spark"></i>New AI chat</button>
+          <button class="btn" data-go="card"><i data-i="board"></i>New card</button>
+          <button class="btn" data-go="task"><i data-i="task"></i>Background task</button>
         </div>
+        <div class="two">
+          <div class="card focus"><h3>Focus timer</h3><div id="f-t" class="ftime">25:00</div>
+            <div class="row wrap"><button class="btn primary" id="f-go"></button><button class="btn sm" id="f-reset">Reset</button><span style="flex:1"></span><button class="btn sm" data-fm="25">25</button><button class="btn sm" data-fm="50">50</button><button class="btn sm" data-fm="5">5</button></div></div>
+          <div class="card"><h3>Due soon</h3><div id="h-due"></div></div>
+        </div>
+        <h3 style="margin-top:1.4rem">Recent notes</h3><div id="h-recent" class="notes"></div>
+      </section>
+
+      <section class="panel" id="p-notes">
+        <div class="bar"><h2 id="ws-title">Notes</h2>
+          <input id="n-search" placeholder="Search…" />
+          <select id="n-filter"><option value="all">All</option><option value="pin">Pinned</option><option value="self">Written</option><option value="ai">AI</option></select>
+          <button class="btn primary" id="n-new"><i data-i="plus"></i>Note</button>
+          <button class="btn" id="n-ai"><i data-i="spark"></i>AI note</button></div>
         <div id="notes" class="notes"></div>
       </section>
 
-      <!-- AI CHAT -->
-      <section class="panel" id="p-chat">
-        <div class="bar"><h2>AI Chat</h2>
-          <label class="chk"><input type="checkbox" id="c-ctx" /> Use my notes as context</label>
-          <button class="btn sm" id="c-save">Save chat</button>
-          <button class="btn sm" id="c-clear">Clear</button>
-        </div>
-        <div id="chips" class="chips"></div>
-        <div id="c-box" class="msgs"></div>
-        <div class="composer"><textarea id="c-in" rows="2" placeholder="Ask anything…  (Enter to send, Shift+Enter for new line)"></textarea><button class="btn primary" id="c-send">Send</button></div>
+      <section class="panel" id="p-board">
+        <div class="bar"><h2>Board</h2><input id="b-q" placeholder="Search cards…" /><button class="btn" id="b-ai"><i data-i="spark"></i>AI plan</button><button class="btn primary" id="b-new"><i data-i="plus"></i>Card</button></div>
+        <div class="kan" id="kan"></div>
       </section>
 
-      <!-- TEAM -->
-      <section class="panel" id="p-team">
+      <section class="panel full" id="p-chat"><div class="split">
+        <div class="clist"><button class="btn primary wide" id="c-new"><i data-i="plus"></i>New chat</button><div id="c-list"></div></div>
+        <div class="cmain">
+          <div class="chead"><div><h2 id="c-title">New chat</h2><span class="muted" id="c-meta"></span></div>
+            <div class="row"><label class="chk"><input type="checkbox" id="c-ctx" /> Use my notes</label>
+              <button class="icon" id="c-ren" title="Rename"><i data-i="edit"></i></button><button class="icon" id="c-del" title="Delete"><i data-i="trash"></i></button></div></div>
+          <div id="c-box" class="msgs"></div>
+          <div class="composer"><textarea id="c-in" rows="2" placeholder="Message Jaltron…"></textarea><button class="icon" id="c-mic" title="Voice input"><i data-i="mic"></i></button><button class="btn primary" id="c-send"><i data-i="send"></i></button></div>
+        </div></div></section>
+
+      <section class="panel full" id="p-team">
         <div class="bar"><h2>Team Chat</h2><span class="muted" id="t-sub"></span></div>
         <div id="t-box" class="msgs"></div>
-        <div class="composer"><textarea id="t-in" rows="2" placeholder="Message your team…  Start with @ai to ask the AI"></textarea>
-          <div class="col"><button class="btn primary" id="t-send">Send</button><button class="btn sm" id="t-ai">Ask AI</button></div></div>
+        <div class="composer"><textarea id="t-in" rows="2" placeholder="Message your team…  start with @ai to ask Jaltron"></textarea>
+          <div class="col"><button class="btn primary" id="t-send"><i data-i="send"></i></button><button class="btn sm" id="t-ai"><i data-i="spark"></i></button></div></div>
       </section>
 
-      <!-- AGENTS -->
-      <section class="panel" id="p-agents">
-        <div class="bar"><h2>Agents</h2><button class="btn primary" id="ag-new">＋ Create agent</button></div>
-        <p class="muted">Pick an agent to chat with, or build your own with custom instructions.</p>
-        <div id="ag-grid" class="grid"></div>
+      <section class="panel" id="p-tasks">
+        <div class="bar"><h2>Background Tasks</h2></div>
+        <p class="muted">Hand Jaltron a job and keep working — it runs in the background and the result lands here.</p>
+        <div class="card form wideform">
+          <div class="row"><select id="k-type" style="width:auto"><option value="plan">Plan</option><option value="research">Research</option><option value="write">Write</option><option value="custom">Custom</option></select>
+            <input id="k-p" placeholder="What should Jaltron work on?" /></div>
+          <div class="row" style="margin-top:.7rem"><label class="chk"><input type="checkbox" id="k-note" checked /> Save result as a note</label><span style="flex:1"></span><button class="btn primary" id="k-run"><i data-i="clock"></i>Run in background</button></div>
+        </div>
+        <div id="k-list" class="tlist"></div>
       </section>
 
-      <!-- SUMMARIZER -->
       <section class="panel" id="p-sum">
         <div class="bar"><h2>Summarizer</h2></div>
         <textarea id="s-in" rows="8" placeholder="Paste an article, chapter or messy notes…"></textarea>
-        <div class="row" style="margin:.7rem 0">
-          <select id="s-mode"><option value="b">Bullet summary + key terms</option><option value="f">5 exam flashcards</option><option value="a">Action plan</option><option value="e">Explain like I'm 12</option></select>
-          <button class="btn primary" id="s-go">Summarize</button>
-          <button class="btn hidden" id="s-save">Save as note</button>
-        </div>
+        <div class="row" style="margin:.7rem 0"><select id="s-mode" style="width:auto"><option value="b">Bullet summary + key terms</option><option value="f">5 exam flashcards</option><option value="a">Action plan</option><option value="e">Explain simply</option></select>
+          <button class="btn primary" id="s-go">Summarize</button><button class="btn hidden" id="s-save">Save as note</button></div>
         <div id="s-out" class="bubble hidden"></div>
       </section>
 
-      <!-- SAVED -->
-      <section class="panel" id="p-saved">
-        <div class="bar"><h2>Saved Chats</h2></div>
-        <div id="saved" class="grid"></div>
-      </section>
-
-      <!-- SETTINGS -->
       <section class="panel" id="p-set">
         <div class="bar"><h2>Settings</h2></div>
         <div class="card form">
-          <label>Username</label>
-          <div class="row"><input id="st-un" maxlength="24" /><button class="btn primary" id="st-un-go">Update</button></div>
-          <label>Theme</label>
-          <div class="seg" id="st-theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
-          <label>Accent color</label>
-          <div class="swatches" id="st-ac"></div>
-          <label>AI engine</label>
-          <select id="st-pv"><option value="auto">Automatic</option><option value="gemini">Prefer Gemini</option></select>
-          <button class="btn danger" id="logout">Sign out</button>
+          <label>Username</label><div class="row"><input id="st-un" maxlength="24" /><button class="btn primary" id="st-un-go">Update</button></div>
+          <label>Theme</label><div class="seg" id="st-theme" style="margin:0"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+          <label>Accent color</label><div class="swatches" id="st-ac"></div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- NOTE EDITOR -->
-  <dialog id="d-note">
-    <div class="dlg">
-      <div class="row"><input id="e-ic" class="ic" maxlength="2" placeholder="📝" /><input id="e-t" placeholder="Title" /></div>
-      <textarea id="e-b" rows="10" placeholder="Write something…"></textarea>
-      <div class="row wrap"><span class="muted">AI:</span>
-        <button class="btn sm" data-ai="Improve the writing and structure of this note.">Improve</button>
-        <button class="btn sm" data-ai="Expand this note with more useful detail.">Expand</button>
-        <button class="btn sm" data-ai="Summarize this note into short bullet points.">Summarize</button>
-        <button class="btn sm" data-ai="Fix spelling and grammar only.">Fix grammar</button>
-        <button class="btn sm" data-ai="Turn this note into a prioritized checklist of tasks.">To tasks</button>
-      </div>
-      <label>Color</label><div class="swatches" id="e-col"></div>
-      <div class="row wrap"><input id="e-tg" placeholder="Tags, comma separated" />
-        <label class="chk"><input type="checkbox" id="e-pin" /> 📌 Pin</label></div>
-      <div class="row"><input type="file" id="e-img" accept="image/*" /><button class="btn sm hidden" id="e-img-rm">Remove image</button></div>
-      <div class="row end"><button class="btn danger hidden" id="e-del">Delete</button><button class="btn" id="e-cancel">Close</button><button class="btn primary" id="e-save">Save</button></div>
-    </div>
-  </dialog>
+  <div id="tray" class="tray hidden"><span class="spin"></span><span id="tray-t"></span></div>
 
-  <!-- MEMBERS -->
+  <dialog id="d-note"><div class="dlg">
+    <div class="row"><input id="e-ic" class="ic" maxlength="2" placeholder="📝" /><input id="e-t" placeholder="Title" /></div>
+    <textarea id="e-b" rows="10" placeholder="Write something…"></textarea><div id="e-pv" class="bubble hidden" style="max-height:280px;overflow:auto"></div>
+    <div class="row wrap"><button class="btn sm" id="e-pvb"><i data-i="eye"></i>Preview</button><span class="muted">AI:</span>
+      <button class="btn sm" data-ai="Improve the writing and structure of this note.">Improve</button>
+      <button class="btn sm" data-ai="Expand this note with more useful detail.">Expand</button>
+      <button class="btn sm" data-ai="Summarize this note into short bullet points.">Summarize</button>
+      <button class="btn sm" data-ai="Fix spelling and grammar only.">Fix grammar</button>
+      <button class="btn sm" data-ai="Turn this note into a prioritized checklist of tasks.">To tasks</button></div>
+    <label>Color</label><div class="swatches" id="e-col"></div>
+    <div class="row wrap"><input id="e-tg" placeholder="Tags, comma separated" style="flex:1" /><label class="chk"><input type="checkbox" id="e-pin" /> Pin</label></div>
+    <div class="row"><input type="file" id="e-img" accept="image/*" /><button class="btn sm hidden" id="e-img-rm">Remove image</button></div>
+    <div class="row end"><button class="btn danger hidden" id="e-del">Delete</button><button class="btn" id="e-cancel">Close</button><button class="btn primary" id="e-save">Save</button></div>
+  </div></dialog>
+
   <dialog id="d-mem"><div class="dlg">
-    <h3 id="m-title">Members</h3>
-    <div id="m-list"></div>
-    <label>Invite by username</label>
-    <div class="row"><input id="m-un" placeholder="username" /><button class="btn primary" id="m-inv">Invite</button></div>
+    <div class="row"><h3 id="m-title" style="flex:1"></h3><button class="btn sm hidden" id="m-ren">Rename</button></div><div id="m-list"></div>
+    <label>Invite by username</label><div class="row"><input id="m-un" placeholder="username" /><button class="btn primary" id="m-inv">Invite</button></div>
     <div class="row end"><button class="btn danger" id="m-leave">Leave</button><button class="btn" id="m-close">Close</button></div>
   </div></dialog>
 
-  <!-- AGENT EDITOR -->
-  <dialog id="d-ag"><div class="dlg">
-    <h3>Create agent</h3>
-    <div class="row"><input id="g-ic" class="ic" maxlength="2" placeholder="🤖" /><input id="g-n" placeholder="Agent name" /></div>
-    <textarea id="g-s" rows="6" placeholder="Instructions — who is this agent and how should it behave?"></textarea>
-    <div class="row end"><button class="btn" id="g-cancel">Cancel</button><button class="btn primary" id="g-save">Create</button></div>
+  <dialog id="d-ask"><form class="dlg" method="dialog"><h3 id="q-title"></h3><input id="q-in" maxlength="60" /><div class="row end"><button class="btn" id="q-x" value="x">Cancel</button><button class="btn primary" value="ok">OK</button></div></form></dialog>
+
+  <dialog id="d-card"><div class="dlg">
+    <input id="b-t" placeholder="Card title" /><textarea id="b-d" rows="4" placeholder="Details…"></textarea>
+    <div class="row wrap"><select id="b-s" style="width:auto"><option value="0">To do</option><option value="1">In progress</option><option value="2">Done</option></select>
+      <select id="b-p" style="width:auto"><option value="0">Low</option><option value="1" selected>Medium</option><option value="2">High</option></select>
+      <input type="date" id="b-du" style="width:auto" /><select id="b-as" style="width:auto"></select></div>
+    <div class="row end"><button class="btn danger hidden" id="b-del">Delete</button><button class="btn hidden" id="b-split"><i data-i="spark"></i>AI subtasks</button><button class="btn" id="b-x">Close</button><button class="btn primary" id="b-save">Save</button></div>
   </div></dialog>
 
-  <!-- GENERIC INPUT -->
-  <dialog id="d-ask"><form class="dlg" method="dialog"><h3 id="k-title"></h3><input id="k-in" /><div class="row end"><button class="btn" value="x">Cancel</button><button class="btn primary" value="ok">OK</button></div></form></dialog>
+  <dialog id="d-cmd"><div class="dlg"><input id="cmd-in" placeholder="Search or jump to…  (notes, cards, chats, actions)" /><div id="cmd-l"></div></div></dialog>
 
   <div id="toast"></div>
   <script type="module" src="app.js"></script>

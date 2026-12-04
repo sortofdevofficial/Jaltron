@@ -1,364 +1,409 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, deleteField } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-import { AGENTS, COLORS, md, esc } from "./agents.js";
+import { COLORS, SYS, esc, md, svg, icons } from "./lib.js";
 
 const app = initializeApp({
-  apiKey: "AIzaSyDlqQYIPue53vx1tpm7-DYYKMZB4OatiDg",
-  authDomain: "jaltron0.firebaseapp.com",
-  projectId: "jaltron0",
-  storageBucket: "jaltron0.firebasestorage.app",
-  messagingSenderId: "934608488435",
-  appId: "1:934608488435:web:6247557aea521bad96f486"
+  apiKey: "AIzaSyDlqQYIPue53vx1tpm7-DYYKMZB4OatiDg", authDomain: "jaltron0.firebaseapp.com", projectId: "jaltron0",
+  storageBucket: "jaltron0.firebasestorage.app", messagingSenderId: "934608488435", appId: "1:934608488435:web:6247557aea521bad96f486"
 });
 const auth = getAuth(app), db = getFirestore(app);
-
 const $ = (id) => document.getElementById(id);
 const now = () => Math.floor(Date.now() / 1000);
 const fmt = (t) => (t ? new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
-const clean = (s) => s.trim().replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-let tt;
-const toast = (m) => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2800); };
+const clean = (s) => String(s).trim().replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
+let tt; const toast = (m) => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2800); };
+icons();
 
-// ---------- state ----------
-let me = null, prof = null, signUp = false;
-let scope = "me", workspaces = [], notes = [], customAgents = [];
-let agentId = "jaltron", chat = [], teamMsgs = [], unsubs = [], wsUnsub = null;
-let editing = null, editCol = COLORS[0], editImg = "";
-
-const allAgents = () => [...AGENTS, ...customAgents];
-const agent = () => allAgents().find((a) => a.id === agentId) || AGENTS[0];
+let me, prof, signUp = false, pendingUn = "";
+let scope = "me", workspaces = [], notes = [], tasks = [], cards = [], teamMsgs = [], chats = [], chatId = null, msgs = [];
+let unsubs = [], topUnsubs = [], editing = null, editCol = COLORS[0], editImg = "";
+const running = new Set();
 const base = () => (scope === "me" ? doc(db, "u", me.uid) : doc(db, "w", scope));
 const curWs = () => workspaces.find((w) => w.id === scope);
+const chatCol = () => collection(db, "u", me.uid, "c");
 
-// ---------- API ----------
 async function api(payload) {
   const r = await fetch("/api/jaltron", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "Request failed");
-  return d;
+  const d = await r.json(); if (!r.ok) throw new Error(d.error || "Request failed"); return d;
 }
-const ai = (prompt, system) => api({ prompt, system: system || agent().s, provider: prof?.p?.pv || "auto" });
+const ai = (prompt, system = SYS) => api({ prompt, system });
 
-function ask(title, ph = "") {
+function ask(title, ph = "", val = "", must = false) {
   return new Promise((res) => {
-    $("k-title").textContent = title; $("k-in").value = ""; $("k-in").placeholder = ph;
-    const d = $("d-ask");
-    d.onclose = () => res(d.returnValue === "ok" ? $("k-in").value.trim() : "");
-    d.showModal(); $("k-in").focus();
+    const d = $("d-ask"); $("q-title").textContent = title; $("q-in").value = val; $("q-in").placeholder = ph;
+    $("q-x").classList.toggle("hidden", must); d.oncancel = (e) => must && e.preventDefault();
+    d.returnValue = ""; d.onclose = () => res(d.returnValue === "ok" ? $("q-in").value.trim() : "");
+    d.showModal(); $("q-in").focus();
   });
 }
 
 // ---------- auth ----------
 $("auth-seg").onclick = (e) => {
-  const m = e.target.dataset.m; if (!m) return;
-  signUp = m === "up";
+  const m = e.target.dataset.m; if (!m) return; signUp = m === "up";
   [...$("auth-seg").children].forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-  $("a-un").classList.toggle("hidden", !signUp);
-  $("a-go").textContent = signUp ? "Create account" : "Sign in";
+  $("a-un").classList.toggle("hidden", !signUp); $("a-un").required = signUp; $("a-go").textContent = signUp ? "Create account" : "Sign in";
 };
 $("auth-form").onsubmit = async (e) => {
   e.preventDefault(); $("a-go").disabled = true;
   try {
     const em = $("a-em").value.trim(), pw = $("a-pw").value;
-    if (signUp) {
-      const c = await createUserWithEmailAndPassword(auth, em, pw);
-      await ensureUser(c.user, clean($("a-un").value) || clean(em.split("@")[0]));
-    } else await signInWithEmailAndPassword(auth, em, pw);
+    if (signUp) { pendingUn = $("a-un").value; await createUserWithEmailAndPassword(auth, em, pw); } else await signInWithEmailAndPassword(auth, em, pw);
   } catch (err) { toast(err.message.replace("Firebase:", "").trim()); }
   $("a-go").disabled = false;
 };
-$("a-google").onclick = async () => {
-  try {
-    const c = await signInWithPopup(auth, new GoogleAuthProvider());
-    await ensureUser(c.user, clean(c.user.displayName || c.user.email.split("@")[0]).slice(0, 18));
-  } catch (err) { toast(err.message.replace("Firebase:", "").trim()); }
-};
+$("a-google").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => toast(e.message.replace("Firebase:", "").trim()));
 $("logout").onclick = () => signOut(auth);
 
-async function ensureUser(user, un) {
-  const ref = doc(db, "u", user.uid), s = await getDoc(ref);
-  if (!s.exists()) {
-    prof = { uid: user.uid, un: un || "user" + user.uid.slice(0, 5), em: user.email || "", ts: now(), la: now(), p: { th: "dark", ac: COLORS[0], pv: "auto" } };
+const freeUn = async (un) => (await getDocs(query(collection(db, "u"), where("un", "==", un), limit(1)))).empty;
+async function ensureUser(u) {
+  const ref = doc(db, "u", u.uid), s = await getDoc(ref);
+  if (s.exists()) prof = s.data();
+  else {
+    prof = { un: "", ts: now(), p: { th: "dark", ac: COLORS[0] } };
+    const w = clean(pendingUn); if (w.length >= 3 && (await freeUn(w))) prof.un = w;
     await setDoc(ref, prof);
-  } else { prof = s.data(); prof.p = prof.p || { th: "dark", ac: COLORS[0], pv: "auto" }; updateDoc(ref, { la: now() }); }
+  }
+  prof.p = prof.p || { th: "dark", ac: COLORS[0] };
+  while (!prof.un) {
+    const v = clean(await ask("Choose a username", "letters, numbers, _", "", true));
+    if (v.length < 3) toast("At least 3 characters"); else if (!(await freeUn(v))) toast("That one is taken"); else { prof.un = v; await updateDoc(ref, { un: v }); }
+  }
   paint();
 }
 
 onAuthStateChanged(auth, async (u) => {
-  me = u;
-  $("auth").classList.toggle("hidden", !!u);
-  $("app").classList.toggle("hidden", !u);
-  if (!u) { unsubs.forEach((f) => f()); wsUnsub?.(); return; }
+  me = u; $("auth").classList.toggle("hidden", !!u); $("app").classList.toggle("hidden", !u);
+  [...unsubs, ...topUnsubs].forEach((f) => f()); unsubs = []; topUnsubs = [];
+  if (!u) return;
   await ensureUser(u);
-  const ag = await getDocs(collection(db, "u", u.uid, "a"));
-  customAgents = ag.docs.map((d) => ({ id: d.id, custom: true, ...d.data() }));
-  wsUnsub?.();
-  wsUnsub = onSnapshot(query(collection(db, "w"), where("m", "array-contains", u.uid)), (s) => {
+  topUnsubs.push(onSnapshot(query(collection(db, "w"), where("m", "array-contains", u.uid)), (s) => {
     workspaces = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.ts - b.ts);
-    if (scope !== "me" && !curWs()) scope = "me";
-    renderWsSel(); renderHeader();
-  });
-  renderAgents(); renderChips(); setScope("me");
+    if (scope !== "me" && !curWs()) { setScope("me"); return; } renderWs(); home();
+  }));
+  topUnsubs.push(onSnapshot(query(chatCol(), orderBy("ts", "desc"), limit(80)), (s) => {
+    chats = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.up || b.ts) - (a.up || a.ts)); renderChatList(); home();
+  }));
+  newChat(); setScope("me"); go("home");
 });
 
 // ---------- appearance / settings ----------
 function paint() {
-  const p = prof.p;
-  document.documentElement.dataset.theme = p.th;
-  document.documentElement.style.setProperty("--accent", p.ac);
-  $("me-un").textContent = prof.un; $("me-av").textContent = prof.un[0]?.toUpperCase() || "?";
-  $("st-un").value = prof.un; $("st-pv").value = p.pv || "auto";
-  [...$("st-theme").children].forEach((b) => b.classList.toggle("on", b.dataset.v === p.th));
-  $("st-ac").innerHTML = COLORS.map((c) => `<span class="sw ${c === p.ac ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join("");
+  document.documentElement.dataset.theme = prof.p.th; document.documentElement.style.setProperty("--accent", prof.p.ac);
+  $("me-un").textContent = prof.un; $("me-av").textContent = prof.un[0]?.toUpperCase() || "?"; $("st-un").value = prof.un;
+  [...$("st-theme").children].forEach((b) => b.classList.toggle("on", b.dataset.v === prof.p.th));
+  $("st-ac").innerHTML = COLORS.map((c) => `<span class="sw ${c === prof.p.ac ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join("");
 }
-const savePref = (k, v) => { prof.p[k] = v; paint(); updateDoc(doc(db, "u", me.uid), { ["p." + k]: v }); };
-$("st-theme").onclick = (e) => e.target.dataset.v && savePref("th", e.target.dataset.v);
-$("st-ac").onclick = (e) => e.target.dataset.c && savePref("ac", e.target.dataset.c);
-$("st-pv").onchange = (e) => savePref("pv", e.target.value);
+const pref = (k, v) => { prof.p[k] = v; paint(); updateDoc(doc(db, "u", me.uid), { ["p." + k]: v }); };
+$("st-theme").onclick = (e) => e.target.dataset.v && pref("th", e.target.dataset.v);
+$("st-ac").onclick = (e) => e.target.dataset.c && pref("ac", e.target.dataset.c);
 $("st-un-go").onclick = async () => {
-  const un = clean($("st-un").value);
-  if (un.length < 3) return toast("At least 3 characters.");
+  const un = clean($("st-un").value); if (un === prof.un) return;
+  if (un.length < 3) return toast("At least 3 characters"); if (!(await freeUn(un))) return toast("That one is taken");
   await updateDoc(doc(db, "u", me.uid), { un }); prof.un = un; paint(); toast("Username updated");
 };
 
-// ---------- navigation ----------
+// ---------- navigation / home ----------
 function go(p) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
   document.querySelectorAll(".panel").forEach((x) => x.classList.toggle("on", x.id === "p-" + p));
-  if (p === "saved") loadSaved();
+  if (p === "home") home();
 }
-$("nav").onclick = (e) => e.target.dataset.p && go(e.target.dataset.p);
+$("nav").onclick = (e) => { const b = e.target.closest("button"); b && go(b.dataset.p); };
+$("tray").onclick = () => go("tasks");
+document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { const a = b.dataset.go; if (a === "note") { go("notes"); openEditor(null); } else if (a === "chat") { newChat(); go("chat"); $("c-in").focus(); } else if (a === "card") { go("board"); openCard(null); } else go("tasks"); }));
+function home() {
+  if (!prof) return; const h = new Date().getHours();
+  $("h-hi").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, ${prof.un}`;
+  $("h-sub").textContent = curWs() ? `Workspace: ${curWs().n}` : "Your personal workspace";
+  const open = tasks.filter((t) => t.s === "r").length;
+  $("h-stats").innerHTML = [[notes.length, "Notes"], [cards.filter((c) => c.s !== 2).length, "Open cards"], [chats.length, "AI chats"], [open, "Tasks running"], [workspaces.length, "Workspaces"]].map(([a, b]) => `<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+  $("h-recent").innerHTML = noteCards(notes.slice(0, 6));
+  $("h-due").innerHTML = cards.filter((c) => c.s !== 2 && c.du).sort((a, b) => a.du.localeCompare(b.du)).slice(0, 5).map((c) => `<div class="duei" data-id="${c.id}"><span class="dot" style="background:${PC[c.p]}"></span><b>${esc(c.t)}</b><small class="${c.du < today() ? "od" : ""}">${c.du}</small></div>`).join("") || '<p class="muted">Nothing due. Add due dates on the Board.</p>';
+}
 
 // ---------- workspaces ----------
-function renderWsSel() {
-  $("ws-sel").innerHTML = `<option value="me">👤 Personal</option>` + workspaces.map((w) => `<option value="${w.id}">👥 ${esc(w.n)}</option>`).join("");
-  $("ws-sel").value = scope;
-}
-function renderHeader() {
-  const w = curWs();
-  $("ws-title").textContent = w ? w.n : "My Notes";
-  $("ws-people").classList.toggle("hidden", !w);
-  document.querySelectorAll(".ws-only").forEach((b) => b.classList.toggle("hidden", !w));
-  $("t-sub").textContent = w ? `${w.m.length} member${w.m.length === 1 ? "" : "s"}` : "";
+function renderWs() {
+  $("ws-sel").innerHTML = `<option value="me">Personal</option>` + workspaces.map((w) => `<option value="${w.id}">${esc(w.n)}</option>`).join("");
+  $("ws-sel").value = scope; const w = curWs();
+  $("ws-title").textContent = w ? w.n : "Notes"; $("ws-people").classList.toggle("hidden", !w);
+  document.querySelectorAll(".ws-only").forEach((b) => b.classList.toggle("hidden", !w)); $("t-sub").textContent = w ? `${w.m.length} member${w.m.length === 1 ? "" : "s"}` : "";
 }
 $("ws-sel").onchange = (e) => setScope(e.target.value);
 $("ws-new").onclick = async () => {
-  const n = await ask("Name your workspace", "e.g. Study group, Startup HQ");
-  if (!n) return;
-  const r = await addDoc(collection(db, "w"), { n: n.slice(0, 40), o: me.uid, m: [me.uid], mu: { [me.uid]: prof.un }, ts: now() });
-  toast("Workspace created"); setScope(r.id);
+  const n = await ask("Name your workspace", "e.g. Study group"); if (!n) return;
+  const r = await addDoc(collection(db, "w"), { n: n.slice(0, 40), o: me.uid, m: [me.uid], mu: { [me.uid]: prof.un }, ts: now() }); setScope(r.id); toast("Workspace created");
 };
-
 function setScope(id) {
-  unsubs.forEach((f) => f()); unsubs = [];
-  scope = id; notes = []; teamMsgs = [];
-  chat = [{ r: "ai", m: "Hi! Pick an agent above and ask me anything.", ts: now(), a: "Jaltron" }];
-  renderWsSel(); renderHeader(); renderNotes(); renderChat();
-  unsubs.push(onSnapshot(query(collection(base(), "n"), orderBy("ts", "desc"), limit(200)), (s) => { notes = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderNotes(); }, (e) => toast(e.message)));
+  unsubs.forEach((f) => f()); unsubs = []; scope = id; notes = []; tasks = []; cards = []; teamMsgs = []; renderWs(); renderNotes(); renderTasks(); renderTeam(); renderBoard();
+  unsubs.push(onSnapshot(query(collection(base(), "n"), orderBy("ts", "desc"), limit(200)), (s) => { notes = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderNotes(); home(); }, (e) => toast(e.message)));
+  unsubs.push(onSnapshot(query(collection(base(), "t"), orderBy("ts", "desc"), limit(40)), (s) => { tasks = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderTasks(); home(); }));
+  unsubs.push(onSnapshot(query(collection(base(), "k"), orderBy("ts", "desc"), limit(300)), (s) => { cards = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderBoard(); home(); }));
   if (id !== "me") unsubs.push(onSnapshot(query(collection(base(), "c"), orderBy("ts", "asc"), limit(150)), (s) => { teamMsgs = s.docs.map((d) => d.data()); renderTeam(); }));
-  const on = document.querySelector("#nav .on")?.dataset.p;
-  if (id === "me" && on === "team") go("notes");
+  if (id === "me" && document.querySelector("#nav .on")?.dataset.p === "team") go("notes");
 }
-
-// members
 function openMembers() {
-  const w = curWs(); if (!w) return;
-  const owner = w.o === me.uid;
-  $("m-title").textContent = w.n;
+  const w = curWs(), owner = w.o === me.uid; $("m-title").textContent = w.n;
   $("m-list").innerHTML = w.m.map((u) => `<div class="mem"><span class="av">${esc((w.mu[u] || "?")[0].toUpperCase())}</span><b>${esc(w.mu[u] || "member")}${u === w.o ? " · owner" : ""}</b>${owner && u !== w.o ? `<button class="btn sm danger" data-rm="${u}">Remove</button>` : ""}</div>`).join("");
-  $("m-leave").textContent = owner ? "Delete workspace" : "Leave";
-  $("d-mem").showModal();
+  $("m-leave").textContent = owner ? "Delete workspace" : "Leave"; $("m-ren").classList.toggle("hidden", !owner); if (!$("d-mem").open) $("d-mem").showModal();
 }
-$("ws-people").onclick = openMembers;
-$("m-close").onclick = () => $("d-mem").close();
-$("m-list").onclick = async (e) => {
-  const u = e.target.dataset.rm; if (!u) return;
-  await updateDoc(base(), { m: arrayRemove(u), ["mu." + u]: deleteField() }); setTimeout(openMembers, 400);
-};
+$("ws-people").onclick = openMembers; $("m-close").onclick = () => $("d-mem").close();
+$("m-list").onclick = async (e) => { const u = e.target.dataset.rm; if (u) { await updateDoc(base(), { m: arrayRemove(u), ["mu." + u]: deleteField() }); setTimeout(openMembers, 400); } };
 $("m-inv").onclick = async () => {
   const un = clean($("m-un").value); if (!un) return;
-  const s = await getDocs(query(collection(db, "u"), where("un", "==", un), limit(1)));
-  if (s.empty) return toast("No user with that username.");
-  const u = s.docs[0].data();
-  await updateDoc(base(), { m: arrayUnion(u.uid), ["mu." + u.uid]: u.un });
-  $("m-un").value = ""; toast(`${u.un} added`); setTimeout(openMembers, 400);
+  const s = await getDocs(query(collection(db, "u"), where("un", "==", un), limit(1))); if (s.empty) return toast("No user with that username");
+  await updateDoc(base(), { m: arrayUnion(s.docs[0].id), ["mu." + s.docs[0].id]: un }); $("m-un").value = ""; toast(un + " added"); setTimeout(openMembers, 400);
 };
 $("m-leave").onclick = async () => {
-  const w = curWs(), id = w.id;
-  if (w.o === me.uid) { if (!confirm("Delete this workspace for everyone?")) return; await deleteDoc(doc(db, "w", id)); }
-  else await updateDoc(doc(db, "w", id), { m: arrayRemove(me.uid), ["mu." + me.uid]: deleteField() });
+  const w = curWs();
+  if (w.o === me.uid) { if (!confirm("Delete this workspace for everyone?")) return; await deleteDoc(doc(db, "w", w.id)); }
+  else await updateDoc(doc(db, "w", w.id), { m: arrayRemove(me.uid), ["mu." + me.uid]: deleteField() });
   $("d-mem").close(); setScope("me");
 };
 
 // ---------- notes ----------
+function noteCards(list) {
+  return list.length ? list.map((n) => `<div class="note" data-id="${n.id}" style="--c:${n.col || COLORS[0]}">${n.img ? `<img src="${esc(n.img)}" alt="" />` : ""}<h4>${n.pin ? svg("pin").replace("<svg", '<svg style="width:14px;height:14px"') + " " : ""}${esc(n.ic || "")} ${esc(n.t)}</h4><div class="b">${esc(n.b)}</div><div class="f">${n.tag === "ai" ? '<span class="tag">AI</span>' : ""}${(n.tg || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}<span style="margin-left:auto">${n.by ? esc(n.by) + " · " : ""}${fmt(n.ed || n.ts)}</span></div></div>`).join("") : `<p class="muted">Nothing here yet.</p>`;
+}
 function renderNotes() {
   const q = $("n-search").value.toLowerCase(), f = $("n-filter").value;
-  const list = notes.filter((n) => (f === "all" || (f === "pin" ? n.pin : n.tag === f)) && (n.t + n.b + (n.tg || []).join(" ")).toLowerCase().includes(q))
-    .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ts - a.ts);
-  $("notes").innerHTML = list.length ? list.map((n) => `
-    <div class="note" data-id="${n.id}" style="--c:${n.col || COLORS[0]}">
-      ${n.img ? `<img src="${esc(n.img)}" alt="" />` : ""}
-      <h4>${n.pin ? "📌 " : ""}${esc(n.ic || "")} ${esc(n.t)}</h4>
-      <div class="b">${esc(n.b)}</div>
-      <div class="f">${n.tag === "ai" ? '<span class="tag">✨ AI</span>' : ""}${(n.tg || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}<span style="margin-left:auto">${n.by ? esc(n.by) + " · " : ""}${fmt(n.ed || n.ts)}</span></div>
-    </div>`).join("") : `<p class="muted">Nothing here yet — create your first note.</p>`;
+  $("notes").innerHTML = noteCards(notes.filter((n) => (f === "all" || (f === "pin" ? n.pin : n.tag === f)) && (n.t + n.b + (n.tg || []).join(" ")).toLowerCase().includes(q)).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ts - a.ts));
 }
 $("n-search").oninput = $("n-filter").onchange = renderNotes;
-$("notes").onclick = (e) => { const c = e.target.closest(".note"); if (c) openEditor(c.dataset.id); };
+for (const id of ["notes", "h-recent"]) $(id).onclick = (e) => { const c = e.target.closest(".note"); c && openEditor(c.dataset.id); };
 $("n-new").onclick = () => openEditor(null);
 $("n-ai").onclick = async () => {
-  const t = await ask("What should the AI write notes about?", "e.g. Photosynthesis, launch plan for my app");
-  if (!t) return; toast("Writing…");
-  try {
-    const r = await ai(`Write clear, well-structured notes about: ${t}`);
-    await addDoc(collection(base(), "n"), { t: t.slice(0, 80), b: r.reply.slice(0, 8000), tag: "ai", col: COLORS[3], ic: agent().ic, ts: now(), by: agent().n });
-  } catch (e) { toast(e.message); }
+  const t = await ask("What should Jaltron write notes about?", "e.g. Photosynthesis"); if (!t) return; toast("Writing…");
+  const b = base();
+  try { const r = await ai(`Write clear, well-structured notes about: ${t}`); await addDoc(collection(b, "n"), { t: t.slice(0, 80), b: r.reply.slice(0, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); } catch (e) { toast(e.message); }
 };
-
-$("e-col").onclick = (e) => { if (e.target.dataset.c) { editCol = e.target.dataset.c; paintCols(); } };
 const paintCols = () => ($("e-col").innerHTML = COLORS.map((c) => `<span class="sw ${c === editCol ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join(""));
+$("e-col").onclick = (e) => { if (e.target.dataset.c) { editCol = e.target.dataset.c; paintCols(); } };
 function openEditor(id) {
-  editing = id ? notes.find((n) => n.id === id) : null;
-  const n = editing || {};
-  $("e-ic").value = n.ic || ""; $("e-t").value = n.t || ""; $("e-b").value = n.b || "";
-  $("e-tg").value = (n.tg || []).join(", "); $("e-pin").checked = !!n.pin; $("e-img").value = "";
-  editCol = n.col || COLORS[0]; editImg = n.img || ""; paintCols();
-  $("e-img-rm").classList.toggle("hidden", !editImg); $("e-del").classList.toggle("hidden", !editing);
-  $("d-note").showModal();
+  editing = id ? notes.find((n) => n.id === id) : null; const n = editing || {};
+  $("e-ic").value = n.ic || ""; $("e-t").value = n.t || ""; $("e-b").value = n.b || ""; $("e-tg").value = (n.tg || []).join(", "); $("e-pin").checked = !!n.pin; $("e-img").value = "";
+  editCol = n.col || COLORS[0]; editImg = n.img || ""; paintCols(); $("e-img-rm").classList.toggle("hidden", !editImg); $("e-del").classList.toggle("hidden", !editing); $("e-pv").classList.add("hidden"); $("e-b").classList.remove("hidden"); $("d-note").showModal();
 }
-$("e-img-rm").onclick = () => { editImg = ""; $("e-img-rm").classList.add("hidden"); };
-$("e-cancel").onclick = () => $("d-note").close();
+$("e-img-rm").onclick = () => { editImg = ""; $("e-img-rm").classList.add("hidden"); }; $("e-cancel").onclick = () => $("d-note").close();
 document.querySelectorAll("[data-ai]").forEach((b) => (b.onclick = async () => {
-  const body = $("e-b").value.trim(); if (!body) return toast("Write something first.");
-  b.disabled = true;
-  try { const r = await ai(`${b.dataset.ai}\n\nNOTE:\n${body}`, agent().s + " Return only the resulting note text."); $("e-b").value = r.reply; }
-  catch (e) { toast(e.message); }
+  const body = $("e-b").value.trim(); if (!body) return toast("Write something first"); b.disabled = true;
+  try { $("e-b").value = (await ai(`${b.dataset.ai}\n\nNOTE:\n${body}`, SYS + " Return only the resulting note text.")).reply; } catch (e) { toast(e.message); }
   b.disabled = false;
 }));
 $("e-save").onclick = async () => {
-  const b = $("e-b").value.trim(), t = $("e-t").value.trim() || "Untitled";
-  if (!b && !t) return;
-  $("e-save").disabled = true;
+  const t = $("e-t").value.trim() || "Untitled", b = $("e-b").value.trim(); if (!b && t === "Untitled") return; $("e-save").disabled = true;
   try {
     const f = $("e-img").files[0];
-    if (f) {
-      const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); });
-      editImg = (await api({ action: "upload_image", imageBase64: b64 })).url || "";
-    }
-    const data = { t: t.slice(0, 80), b: b.slice(0, 8000), col: editCol, ic: $("e-ic").value.trim(), pin: $("e-pin").checked, img: editImg, tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
-    if (editing) await updateDoc(doc(base(), "n", editing.id), { ...data, ed: now() });
-    else await addDoc(collection(base(), "n"), { ...data, tag: "self", ts: now(), by: prof.un });
+    if (f) { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); }); editImg = (await api({ action: "upload_image", imageBase64: b64 })).url || ""; }
+    const d = { t: t.slice(0, 80), b: b.slice(0, 8000), col: editCol, ic: $("e-ic").value.trim(), pin: $("e-pin").checked, img: editImg, tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
+    if (editing) await updateDoc(doc(base(), "n", editing.id), { ...d, ed: now() }); else await addDoc(collection(base(), "n"), { ...d, tag: "self", ts: now(), by: prof.un });
     $("d-note").close(); toast("Saved");
   } catch (e) { toast(e.message); }
   $("e-save").disabled = false;
 };
-$("e-del").onclick = async () => { if (!confirm("Delete this note?")) return; await deleteDoc(doc(base(), "n", editing.id)); $("d-note").close(); };
+$("e-del").onclick = async () => { if (confirm("Delete this note?")) { await deleteDoc(doc(base(), "n", editing.id)); $("d-note").close(); } };
 
-// ---------- AI chat ----------
-function renderChips() { $("chips").innerHTML = allAgents().map((a) => `<button class="chip ${a.id === agentId ? "on" : ""}" data-a="${a.id}">${esc(a.ic)} ${esc(a.n)}</button>`).join(""); }
-$("chips").onclick = (e) => { if (e.target.dataset.a) { agentId = e.target.dataset.a; renderChips(); toast(agent().n + " is ready"); } };
+// ---------- AI chats (auto-saved) ----------
+const SUGG = ["Plan my week", "Explain a topic simply", "Draft a business idea", "Make a study schedule"];
+function renderChatList() {
+  $("c-list").innerHTML = chats.map((c) => `<div class="ci ${c.id === chatId ? "on" : ""}" data-id="${c.id}"><b>${esc(c.t)}</b><small>${fmt(c.up || c.ts)}</small><span class="acts"><button class="icon" data-ren="${c.id}">${svg("edit")}</button><button class="icon" data-rm="${c.id}">${svg("trash")}</button></span></div>`).join("") || `<p class="muted" style="padding:.5rem">No chats yet.</p>`;
+  const c = chats.find((x) => x.id === chatId);
+  $("c-title").textContent = c ? c.t : "New chat"; $("c-meta").textContent = c ? `Created ${fmt(c.ts)} · ${c.m.length} messages` : "Start typing below";
+  $("c-ren").classList.toggle("hidden", !c); $("c-del").classList.toggle("hidden", !c);
+}
 function renderChat() {
   const box = $("c-box");
-  box.innerHTML = chat.map((x, i) => x.r === "user"
-    ? `<div class="m me"><div class="bubble">${esc(x.m)}</div></div>`
-    : `<div class="m"><div class="bubble ${x.typing ? "typing" : ""}">${x.typing ? "Thinking…" : md(x.m)}</div><small>${esc(x.a || "")} · ${fmt(x.ts)} ${i > 0 && !x.typing ? `<a href="#" data-sn="${i}">+ save as note</a>` : ""}</small></div>`).join("");
+  box.innerHTML = msgs.length ? msgs.map((x, i) => x.r === "u" || x.r === "user" ? `<div class="m me"><div class="bubble">${esc(x.m)}</div></div>` : `<div class="m"><div class="bubble ${x.x ? "typing" : ""}">${x.x ? "Thinking…" : md(x.m)}</div>${x.x ? "" : `<small><a data-cp="${i}">Copy</a> · <a data-sn="${i}">Save as note</a>${i === msgs.length - 1 ? ` · <a data-rg="1">Regenerate</a>` : ""}</small>`}</div>`).join("")
+    : `<div class="empty"><h3>How can I help?</h3><div class="sug">${SUGG.map((s) => `<button>${s}</button>`).join("")}</div></div>`;
   box.scrollTop = box.scrollHeight;
 }
-$("c-box").onclick = async (e) => {
-  const i = e.target.dataset.sn; if (i === undefined) return; e.preventDefault();
-  const m = chat[i];
-  await addDoc(collection(base(), "n"), { t: m.m.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "AI note", b: m.m.slice(0, 8000), tag: "ai", col: COLORS[3], ic: agent().ic, ts: now(), by: m.a || "AI" });
-  toast("Saved to notes");
+function newChat() { chatId = null; msgs = []; renderChat(); renderChatList(); }
+function openChat(id) { const c = chats.find((x) => x.id === id); if (!c) return; chatId = id; msgs = c.m.map((x) => ({ ...x })); renderChat(); renderChatList(); }
+$("c-new").onclick = newChat;
+$("c-list").onclick = async (e) => {
+  const rn = e.target.closest("[data-ren]")?.dataset.ren, rm = e.target.closest("[data-rm]")?.dataset.rm;
+  if (rn) { const c = chats.find((x) => x.id === rn), v = await ask("Rename chat", "", c.t); if (v) updateDoc(doc(chatCol(), rn), { t: v.slice(0, 60) }); }
+  else if (rm) { if (confirm("Delete this chat?")) { await deleteDoc(doc(chatCol(), rm)); if (rm === chatId) newChat(); } }
+  else { const c = e.target.closest(".ci"); c && openChat(c.dataset.id); }
 };
+$("c-ren").onclick = async () => { const v = await ask("Rename chat", "", $("c-title").textContent); if (v) updateDoc(doc(chatCol(), chatId), { t: v.slice(0, 60) }); };
+$("c-del").onclick = async () => { if (confirm("Delete this chat?")) { const id = chatId; newChat(); await deleteDoc(doc(chatCol(), id)); } };
+$("c-box").onclick = async (e) => {
+  if (e.target.closest(".sug button")) { $("c-in").value = e.target.textContent; return sendChat(); }
+  if (e.target.dataset.cp) { navigator.clipboard.writeText(msgs[e.target.dataset.cp].m); return toast("Copied"); }
+  if (e.target.dataset.rg) { const u = msgs[msgs.length - 2]; if (u) { msgs.splice(-2); $("c-in").value = u.m; return sendChat(); } }
+  const i = e.target.dataset.sn; if (i === undefined) return; const m = msgs[i];
+  await addDoc(collection(base(), "n"), { t: m.m.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "AI note", b: m.m.slice(0, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); toast("Saved to notes");
+};
+async function persist() {
+  const m = msgs.filter((x) => !x.x).slice(-60).map((x) => ({ r: x.r, m: x.m.slice(0, 6000) }));
+  if (!chatId) chatId = (await addDoc(chatCol(), { t: (m.find((x) => x.r === "u")?.m || "New chat").slice(0, 40), m, ts: now(), up: now() })).id;
+  else await updateDoc(doc(chatCol(), chatId), { m, up: now() });
+}
 async function sendChat() {
   const text = $("c-in").value.trim(); if (!text || $("c-send").disabled) return;
-  $("c-in").value = ""; chat.push({ r: "user", m: text, ts: now() });
-  const typing = { r: "ai", typing: 1, ts: now() }; chat.push(typing); renderChat();
-  $("c-send").disabled = true;
+  $("c-in").value = ""; msgs.push({ r: "u", m: text }); const typing = { r: "a", x: 1 }; msgs.push(typing); renderChat(); $("c-send").disabled = true;
+  const id = chatId;
   try {
-    const hist = chat.filter((x) => !x.typing).slice(-9, -1).map((x) => (x.r === "user" ? "User: " : "Assistant: ") + x.m.slice(0, 800)).join("\n");
-    const ctx = $("c-ctx").checked ? "\n\nUSER NOTES (for context):\n" + notes.slice(0, 15).map((n) => `- ${n.t}: ${n.b.slice(0, 250)}`).join("\n") : "";
+    const hist = msgs.filter((x) => !x.x).slice(-9, -1).map((x) => (x.r === "a" || x.r === "ai" ? "Assistant: " : "User: ") + x.m.slice(0, 800)).join("\n");
+    const ctx = $("c-ctx").checked ? "\n\nUSER NOTES (context):\n" + notes.slice(0, 15).map((n) => `- ${n.t}: ${n.b.slice(0, 250)}`).join("\n") : "";
     const r = await ai(`${hist ? "Conversation so far:\n" + hist + "\n\n" : ""}${ctx}\n\nUser: ${text}`);
-    chat.splice(chat.indexOf(typing), 1, { r: "ai", m: r.reply, ts: now(), a: agent().n });
-  } catch (e) { chat.splice(chat.indexOf(typing), 1, { r: "ai", m: "Error: " + e.message, ts: now(), a: "System" }); }
-  $("c-send").disabled = false; renderChat();
+    msgs.splice(msgs.indexOf(typing), 1, { r: "a", m: r.reply });
+  } catch (e) { msgs.splice(msgs.indexOf(typing), 1, { r: "a", m: "Error: " + e.message }); }
+  $("c-send").disabled = false; if (chatId === id) { renderChat(); persist().catch(() => {}); }
 }
 $("c-send").onclick = sendChat;
 $("c-in").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } };
-$("c-clear").onclick = () => setScope(scope);
-$("c-save").onclick = async () => {
-  if (chat.length < 3) return toast("Chat first, then save.");
-  const first = chat.find((x) => x.r === "user")?.m || "Chat";
-  await addDoc(collection(db, "u", me.uid, "c"), { t: first.slice(0, 45), m: chat.slice(-14).map((x) => ({ r: x.r, m: (x.m || "").slice(0, 1500), ts: x.ts, a: x.a || "" })), ts: now() });
-  toast("Chat saved");
-};
-async function loadSaved() {
-  const s = await getDocs(query(collection(db, "u", me.uid, "c"), orderBy("ts", "desc"), limit(30)));
-  $("saved").innerHTML = s.empty ? `<p class="muted">No saved chats yet.</p>` : s.docs.map((d) => { const c = d.data(); return `<div class="card"><h4>${esc(c.t)}</h4><p class="muted" style="margin:.4rem 0 .8rem">${fmt(c.ts)} · ${c.m.length} messages</p><div class="row"><button class="btn sm primary" data-lo="${d.id}">Open</button><button class="btn sm danger" data-de="${d.id}">Delete</button></div></div>`; }).join("");
-}
-$("saved").onclick = async (e) => {
-  const lo = e.target.dataset.lo, de = e.target.dataset.de;
-  if (lo) { chat = (await getDoc(doc(db, "u", me.uid, "c", lo))).data().m; renderChat(); go("chat"); }
-  if (de) { await deleteDoc(doc(db, "u", me.uid, "c", de)); loadSaved(); }
-};
 
 // ---------- team chat ----------
 function renderTeam() {
   const box = $("t-box");
-  box.innerHTML = teamMsgs.map((x) => x.uid === me.uid && !x.ai
-    ? `<div class="m me"><div class="bubble">${esc(x.m)}</div><small>${fmt(x.ts)}</small></div>`
-    : `<div class="m"><div class="bubble">${x.ai ? md(x.m) : esc(x.m)}</div><small>${x.ai ? "✨ " : ""}${esc(x.u)} · ${fmt(x.ts)}</small></div>`).join("") || `<p class="muted">No messages yet. Say hi 👋</p>`;
+  box.innerHTML = teamMsgs.map((x) => x.uid === me?.uid ? `<div class="m me"><div class="bubble">${esc(x.m)}</div><small>${fmt(x.ts)}</small></div>` : `<div class="m"><div class="bubble">${x.ai ? md(x.m) : esc(x.m)}</div><small>${esc(x.u)} · ${fmt(x.ts)}</small></div>`).join("") || `<div class="empty"><h3>No messages yet</h3></div>`;
   box.scrollTop = box.scrollHeight;
 }
-async function sendTeam(forceAi) {
-  let text = $("t-in").value.trim(); if (!text) return;
-  const wantsAi = forceAi || /^@ai\b/i.test(text);
-  text = text.replace(/^@ai\b\s*/i, "") || text; $("t-in").value = "";
-  await addDoc(collection(base(), "c"), { m: text, u: prof.un, uid: me.uid, ts: now() });
-  if (!wantsAi) return;
+async function sendTeam(force) {
+  let t = $("t-in").value.trim(); if (!t) return; const wantsAi = force || /^@ai\b/i.test(t); t = t.replace(/^@ai\b\s*/i, "") || t; $("t-in").value = "";
+  const col = collection(base(), "c"); await addDoc(col, { m: t, u: prof.un, uid: me.uid, ts: now() }); if (!wantsAi) return;
   try {
     const hist = teamMsgs.slice(-10).map((x) => `${x.u}: ${x.m.slice(0, 500)}`).join("\n");
-    const r = await ai(`Team chat so far:\n${hist}\n\nRespond helpfully to the latest message from ${prof.un}: ${text}`, agent().s + " You are replying inside a team chat; be concise.");
-    await addDoc(collection(base(), "c"), { m: r.reply.slice(0, 4000), u: agent().n, uid: "ai", ai: 1, ts: now() });
+    const r = await ai(`Team chat so far:\n${hist}\n\nReply helpfully and concisely to ${prof.un}: ${t}`);
+    await addDoc(col, { m: r.reply.slice(0, 4000), u: "Jaltron", uid: "ai", ai: 1, ts: now() });
   } catch (e) { toast(e.message); }
 }
-$("t-send").onclick = () => sendTeam(false);
-$("t-ai").onclick = () => sendTeam(true);
+$("t-send").onclick = () => sendTeam(false); $("t-ai").onclick = () => sendTeam(true);
 $("t-in").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendTeam(false); } };
 
-// ---------- agents ----------
-function renderAgents() {
-  $("ag-grid").innerHTML = allAgents().map((a) => `<div class="card"><div style="font-size:1.8rem">${esc(a.ic)}</div><h4 style="margin:.3rem 0">${esc(a.n)}</h4><p class="muted" style="min-height:2.4em">${esc(a.d || (a.s || "").slice(0, 90))}</p><div class="row" style="margin-top:.8rem"><button class="btn sm primary" data-use="${a.id}">Chat</button>${a.custom ? `<button class="btn sm danger" data-del="${a.id}">Delete</button>` : ""}</div></div>`).join("");
+// ---------- background tasks ----------
+const PRE = { plan: "Create a detailed, actionable plan for: ", research: "Research and give a structured overview of: ", write: "Write a polished draft for: ", custom: "" };
+function tray() {
+  const n = running.size; $("tray").classList.toggle("hidden", !n); $("tray-t").textContent = `${n} task${n === 1 ? "" : "s"} running`;
+  $("nav-badge").classList.toggle("hidden", !n); $("nav-badge").textContent = n;
 }
-$("ag-grid").onclick = async (e) => {
-  const u = e.target.dataset.use, d = e.target.dataset.del;
-  if (u) { agentId = u; renderChips(); go("chat"); }
-  if (d) { await deleteDoc(doc(db, "u", me.uid, "a", d)); customAgents = customAgents.filter((a) => a.id !== d); if (agentId === d) agentId = "jaltron"; renderAgents(); renderChips(); }
+async function runTask(ref, notesCol, p, keep) {
+  running.add(ref.id); tray();
+  try {
+    const r = await ai(PRE[p.type] + p.text);
+    await updateDoc(ref, { s: "d", o: r.reply.slice(0, 8000), dn: now() });
+    if (keep) await addDoc(notesCol, { t: p.text.slice(0, 70), b: r.reply.slice(0, 8000), tag: "ai", col: COLORS[2], ts: now(), by: "Jaltron" });
+    toast("Task finished: " + p.text.slice(0, 30)); if (document.hidden && window.Notification?.permission === "granted") new Notification("Jaltron", { body: "Finished: " + p.text.slice(0, 60) });
+  } catch (e) { await updateDoc(ref, { s: "e", o: e.message }).catch(() => {}); }
+  running.delete(ref.id); tray();
+}
+$("k-run").onclick = async () => {
+  const text = $("k-p").value.trim(); if (!text) return toast("Describe the task first"); window.Notification?.requestPermission?.(); $("k-p").value = "";
+  const b = base(), type = $("k-type").value, ref = await addDoc(collection(b, "t"), { p: text.slice(0, 300), k: type, s: "r", ts: now(), by: prof.un });
+  runTask(ref, collection(b, "n"), { text, type }, $("k-note").checked); toast("Running in the background");
 };
-$("ag-new").onclick = () => { $("g-ic").value = $("g-n").value = $("g-s").value = ""; $("d-ag").showModal(); };
-$("g-cancel").onclick = () => $("d-ag").close();
-$("g-save").onclick = async () => {
-  const n = $("g-n").value.trim(), s = $("g-s").value.trim();
-  if (!n || !s) return toast("Name and instructions are required.");
-  const a = { n: n.slice(0, 30), ic: $("g-ic").value.trim() || "🤖", s: s.slice(0, 2000), d: s.slice(0, 80) };
-  const r = await addDoc(collection(db, "u", me.uid, "a"), a);
-  customAgents.push({ id: r.id, custom: true, ...a }); renderAgents(); renderChips(); $("d-ag").close(); toast("Agent created");
+function renderTasks() {
+  $("k-list").innerHTML = tasks.map((t) => { const st = t.s === "r" && !running.has(t.id) && now() - t.ts > 180 ? "e" : t.s;
+    return `<div class="task"><div class="top"><b>${esc(t.p)}</b><span class="st ${st}">${st === "r" ? "Running…" : st === "d" ? "Done" : "Failed"}</span></div><small class="muted">${esc(t.k)} · ${esc(t.by || "")} · ${fmt(t.ts)}</small>
+    ${t.s === "d" ? `<details><summary>View result</summary><div class="bubble">${md(t.o)}</div></details>` : ""}
+    <div class="row" style="margin-top:.6rem">${st === "e" ? `<button class="btn sm" data-rt="${t.id}">${svg("redo")}Retry</button>` : ""}${t.s === "d" ? `<button class="btn sm" data-sv="${t.id}">Save as note</button>` : ""}<button class="btn sm danger" data-dl="${t.id}">Delete</button></div></div>`; }).join("") || `<p class="muted">No tasks yet.</p>`;
+}
+$("k-list").onclick = async (e) => {
+  const g = (k) => e.target.closest(`[data-${k}]`)?.dataset[k], rt = g("rt"), sv = g("sv"), dl = g("dl");
+  if (dl) deleteDoc(doc(base(), "t", dl));
+  if (sv) { const t = tasks.find((x) => x.id === sv); await addDoc(collection(base(), "n"), { t: t.p.slice(0, 70), b: t.o, tag: "ai", col: COLORS[2], ts: now(), by: "Jaltron" }); toast("Saved to notes"); }
+  if (rt) { const t = tasks.find((x) => x.id === rt), ref = doc(base(), "t", rt); await updateDoc(ref, { s: "r", ts: now() }); runTask(ref, collection(base(), "n"), { text: t.p, type: t.k }, false); }
 };
+setInterval(() => me && renderTasks(), 60000);
 
 // ---------- summarizer ----------
-const MODES = { b: "Summarize this into clear bullet points and list key terms.", f: "Turn this into 5 exam flashcards (Q & A).", a: "Turn this into a structured action plan with priorities and next steps.", e: "Explain this simply, as if to a 12-year-old." };
+const MODES = { b: "Summarize into clear bullet points and list key terms.", f: "Turn this into 5 exam flashcards (Q & A).", a: "Turn this into a structured action plan with priorities and next steps.", e: "Explain this simply, as if to a 12-year-old." };
 let lastSum = "";
 $("s-go").onclick = async () => {
-  const t = $("s-in").value.trim(); if (t.length < 20) return toast("Paste a bit more text.");
-  $("s-go").disabled = true;
-  try {
-    lastSum = (await ai(`${MODES[$("s-mode").value]}\n\nTEXT:\n${t.slice(0, 12000)}`, "You are a precise summarizer. Be concise and easy to scan.")).reply;
-    $("s-out").innerHTML = md(lastSum); $("s-out").classList.remove("hidden"); $("s-save").classList.remove("hidden");
-  } catch (e) { toast(e.message); }
+  const t = $("s-in").value.trim(); if (t.length < 20) return toast("Paste a bit more text"); $("s-go").disabled = true;
+  try { lastSum = (await ai(`${MODES[$("s-mode").value]}\n\nTEXT:\n${t.slice(0, 12000)}`)).reply; $("s-out").innerHTML = md(lastSum); $("s-out").classList.remove("hidden"); $("s-save").classList.remove("hidden"); } catch (e) { toast(e.message); }
   $("s-go").disabled = false;
 };
-$("s-save").onclick = async () => {
-  await addDoc(collection(base(), "n"), { t: "Summary: " + $("s-in").value.trim().slice(0, 40), b: lastSum, tag: "ai", col: COLORS[1], ic: "📄", ts: now(), by: "Summarizer" });
-  toast("Saved to notes");
+$("s-save").onclick = async () => { await addDoc(collection(base(), "n"), { t: "Summary: " + $("s-in").value.trim().slice(0, 40), b: lastSum, tag: "ai", col: COLORS[1], ts: now(), by: "Jaltron" }); toast("Saved to notes"); };
+
+// ---------- board ----------
+const COLS = ["To do", "In progress", "Done"], PR = ["Low", "Medium", "High"], PC = ["#10b981", "#f59e0b", "#ef4444"];
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+let editCard = null;
+function renderBoard() {
+  const q = $("b-q").value.toLowerCase();
+  $("kan").innerHTML = COLS.map((n, s) => {
+    const l = cards.filter((c) => c.s === s && (c.t + (c.d || "")).toLowerCase().includes(q)).sort((a, b) => b.p - a.p || b.ts - a.ts);
+    return `<div class="col2" data-s="${s}"><div class="ch"><b>${n}</b><span class="badge2">${l.length}</span></div>${l.map((c) => `<div class="kc" draggable="true" data-id="${c.id}" style="--p:${PC[c.p]}"><div class="kt">${esc(c.t)}</div>${c.d ? `<div class="muted kd">${esc(c.d.slice(0, 80))}</div>` : ""}<div class="kf"><span>${PR[c.p]}</span>${c.du ? `<span class="${c.du < today() && c.s !== 2 ? "od" : ""}">${svg("clock").replace("<svg", '<svg style="width:12px;height:12px"')}${c.du.slice(5)}</span>` : ""}${c.as ? `<span class="av sm">${esc(c.as[0].toUpperCase())}</span>` : ""}</div></div>`).join("") || '<p class="muted">Empty</p>'}</div>`;
+  }).join("");
+}
+$("b-q").oninput = renderBoard; $("b-new").onclick = () => openCard(null);
+$("kan").ondragstart = (e) => { const k = e.target.closest(".kc"); k && e.dataTransfer.setData("text", k.dataset.id); };
+$("kan").ondragover = (e) => e.preventDefault();
+$("kan").ondrop = (e) => { const c = e.target.closest(".col2"), id = e.dataTransfer.getData("text"); if (c && id) updateDoc(doc(base(), "k", id), { s: +c.dataset.s }); };
+$("kan").onclick = (e) => { const k = e.target.closest(".kc"); k && openCard(k.dataset.id); };
+$("h-due").onclick = (e) => { const k = e.target.closest(".duei"); if (k) { go("board"); openCard(k.dataset.id); } };
+function openCard(id) {
+  editCard = id ? cards.find((c) => c.id === id) : null; const c = editCard || {}, w = curWs();
+  $("b-t").value = c.t || ""; $("b-d").value = c.d || ""; $("b-s").value = c.s ?? 0; $("b-p").value = c.p ?? 1; $("b-du").value = c.du || "";
+  $("b-as").classList.toggle("hidden", !w); $("b-as").innerHTML = `<option value="">Unassigned</option>` + (w ? Object.values(w.mu).map((u) => `<option ${u === c.as ? "selected" : ""}>${esc(u)}</option>`).join("") : "");
+  $("b-del").classList.toggle("hidden", !editCard); $("b-split").classList.toggle("hidden", !editCard); $("d-card").showModal();
+}
+$("b-x").onclick = () => $("d-card").close();
+$("b-save").onclick = async () => {
+  const t = $("b-t").value.trim(); if (!t) return toast("Give the card a title");
+  const d = { t: t.slice(0, 80), d: $("b-d").value.trim().slice(0, 1000), s: +$("b-s").value, p: +$("b-p").value, du: $("b-du").value, as: $("b-as").value };
+  if (editCard) await updateDoc(doc(base(), "k", editCard.id), d); else await addDoc(collection(base(), "k"), { ...d, ts: now(), by: prof.un });
+  $("d-card").close();
 };
+$("b-del").onclick = async () => { await deleteDoc(doc(base(), "k", editCard.id)); $("d-card").close(); };
+async function aiCards(goal) {
+  toast("Planning…"); const col = collection(base(), "k");
+  try {
+    const r = await ai(`Break this goal into 5-8 concrete tasks. Reply ONLY with a JSON array like [{"t":"short title","p":1}] where p is priority 0-2. Goal: ${goal}`);
+    const a = JSON.parse(r.reply.slice(r.reply.indexOf("["), r.reply.lastIndexOf("]") + 1));
+    await Promise.all(a.slice(0, 10).map((x) => addDoc(col, { t: String(x.t).slice(0, 80), s: 0, p: Math.min(2, Math.max(0, +x.p || 1)), ts: now(), by: prof.un }))); toast(`${a.length} cards added`);
+  } catch { toast("Couldn't plan that, try rewording"); }
+}
+$("b-ai").onclick = async () => { const g = await ask("What's your goal?", "e.g. Launch my app in 2 weeks"); g && aiCards(g); };
+$("b-split").onclick = () => { $("d-card").close(); aiCards(editCard.t + (editCard.d ? ": " + editCard.d : "")); };
+
+// ---------- focus timer ----------
+let fT = 1500, fM = 1500, fI = null;
+const fPaint = () => { $("f-t").textContent = `${String(Math.floor(fT / 60)).padStart(2, "0")}:${String(fT % 60).padStart(2, "0")}`; $("f-go").innerHTML = svg(fI ? "pause" : "play") + (fI ? "Pause" : "Start"); };
+const fStop = () => { clearInterval(fI); fI = null; document.title = "Jaltron"; };
+$("f-go").onclick = () => {
+  if (fI) fStop(); else { window.Notification?.requestPermission?.(); fI = setInterval(() => { if (--fT <= 0) { fStop(); fT = fM; toast("Time's up! 🎉"); if (window.Notification?.permission === "granted") new Notification("Jaltron", { body: "Focus timer finished" }); } fPaint(); if (fI) document.title = $("f-t").textContent + " · Jaltron"; }, 1000); }
+  fPaint();
+};
+$("f-reset").onclick = () => { fStop(); fT = fM; fPaint(); };
+document.querySelectorAll("[data-fm]").forEach((b) => (b.onclick = () => { fStop(); fM = fT = +b.dataset.fm * 60; fPaint(); }));
+fPaint();
+
+// ---------- command palette (Ctrl/Cmd+K) ----------
+let cmdI = 0, cmdL = [];
+const cmdItems = () => [
+  ...[["home", "Home"], ["notes", "Notes"], ["board", "Board"], ["chat", "AI Chats"], ["tasks", "Tasks"], ["sum", "Summarizer"], ["set", "Settings"]].map(([p, l]) => ({ l: "Go to " + l, f: () => go(p) })),
+  { l: "New note", f: () => { go("notes"); openEditor(null); } }, { l: "New card", f: () => { go("board"); openCard(null); } },
+  { l: "New AI chat", f: () => { newChat(); go("chat"); } }, { l: "AI plan a goal", f: () => { go("board"); $("b-ai").click(); } },
+  ...notes.map((n) => ({ l: "Note: " + n.t, f: () => { go("notes"); openEditor(n.id); } })),
+  ...cards.map((c) => ({ l: "Card: " + c.t, f: () => { go("board"); openCard(c.id); } })),
+  ...chats.map((c) => ({ l: "Chat: " + c.t, f: () => { openChat(c.id); go("chat"); } }))
+];
+function cmdRender() {
+  const q = $("cmd-in").value.toLowerCase(); cmdL = cmdItems().filter((x) => x.l.toLowerCase().includes(q)).slice(0, 9); cmdI = Math.min(cmdI, Math.max(0, cmdL.length - 1));
+  $("cmd-l").innerHTML = cmdL.map((x, i) => `<div class="cm ${i === cmdI ? "on" : ""}" data-i="${i}">${esc(x.l)}</div>`).join("") || '<p class="muted" style="padding:.7rem">No matches</p>';
+}
+const cmdRun = (i) => { $("d-cmd").close(); cmdL[i]?.f(); };
+const cmdOpen = () => { $("cmd-in").value = ""; cmdI = 0; cmdRender(); $("d-cmd").showModal(); $("cmd-in").focus(); };
+$("cmd-open").onclick = cmdOpen;
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && me) { e.preventDefault(); cmdOpen(); } });
+$("cmd-in").oninput = () => { cmdI = 0; cmdRender(); };
+$("cmd-in").onkeydown = (e) => {
+  if (e.key === "ArrowDown") { e.preventDefault(); cmdI = Math.min(cmdI + 1, cmdL.length - 1); cmdRender(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); cmdI = Math.max(cmdI - 1, 0); cmdRender(); }
+  else if (e.key === "Enter") { e.preventDefault(); cmdRun(cmdI); }
+};
+$("cmd-l").onclick = (e) => { const c = e.target.closest(".cm"); c && cmdRun(+c.dataset.i); };
+
+// ---------- voice, preview, rename ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec;
+$("c-mic").onclick = () => {
+  if (!SR) return toast("Voice input isn't supported in this browser"); if (rec) return rec.stop();
+  rec = new SR(); rec.onresult = (e) => { $("c-in").value += ($("c-in").value ? " " : "") + e.results[0][0].transcript; };
+  rec.onend = () => { rec = null; $("c-mic").classList.remove("rec"); }; rec.start(); $("c-mic").classList.add("rec");
+};
+$("e-pvb").onclick = () => { const on = $("e-pv").classList.contains("hidden"); if (on) $("e-pv").innerHTML = md($("e-b").value); $("e-pv").classList.toggle("hidden", !on); $("e-b").classList.toggle("hidden", on); };
+$("m-ren").onclick = async () => { const n = await ask("Rename workspace", "", curWs().n); if (n) { await updateDoc(base(), { n: n.slice(0, 40) }); $("m-title").textContent = n.slice(0, 40); } };
