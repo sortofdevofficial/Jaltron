@@ -3,1343 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jaltron — AI Workspace &amp; Smart Notes</title>
-  <link id="favicon-link" rel="icon" type="image/png" href="favicon.png" />
-  <style>
-    :root {
-      /* Classic Primary Color System — Zero Neon */
-      --bg-page: #F4F6F9;
-      --bg-card: #FFFFFF;
-      --bg-subtle: #EBF0F5;
-      --bg-nav: #0F172A;
-      --primary: #1D4ED8;       /* Classic Royal Blue */
-      --primary-hover: #1E40AF;
-      --primary-light: #DBEAFE;
-      --secondary: #0F172A;     /* Deep Navy Slate */
-      --success: #15803D;       /* Classic Forest Green */
-      --success-bg: #DCFCE7;
-      --warning: #B45309;       /* Classic Ochre Amber */
-      --warning-bg: #FEF3C7;
-      --danger: #B91C1C;        /* Classic Crimson Red */
-      --danger-bg: #FEE2E2;
-      --text-main: #111827;
-      --text-muted: #4B5563;
-      --text-light: #6B7280;
-      --border: #D1D5DB;
-      --radius: 8px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    body {
-      background-color: var(--bg-page);
-      color: var(--text-main);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Top Header */
-    header {
-      background-color: var(--bg-nav);
-      color: #FFFFFF;
-      padding: 0.75rem 1.25rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 3px solid var(--primary);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-      font-weight: 700;
-      font-size: 1.2rem;
-      letter-spacing: -0.01em;
-    }
-
-    .brand img {
-      width: 30px;
-      height: 30px;
-      border-radius: 6px;
-      background: var(--primary);
-    }
-
-    .brand-badge {
-      font-size: 0.7rem;
-      background: var(--primary);
-      color: #FFFFFF;
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-weight: 600;
-      text-transform: uppercase;
-    }
-
-    .user-bar {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      font-size: 0.875rem;
-    }
-
-    .user-pill {
-      background: #1E293B;
-      border: 1px solid #334155;
-      padding: 0.35rem 0.75rem;
-      border-radius: 6px;
-      color: #F8FAFC;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    /* Buttons */
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 6px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      padding: 0.5rem 0.9rem;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-    }
-
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background-color: var(--primary);
-      color: #FFFFFF;
-    }
-    .btn-primary:hover:not(:disabled) {
-      background-color: var(--primary-hover);
-    }
-
-    .btn-secondary {
-      background-color: var(--bg-card);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-    }
-    .btn-secondary:hover:not(:disabled) {
-      background-color: var(--bg-subtle);
-    }
-
-    .btn-success {
-      background-color: var(--success);
-      color: #FFFFFF;
-    }
-    .btn-success:hover:not(:disabled) {
-      background-color: #166534;
-    }
-
-    .btn-danger {
-      background-color: var(--danger-bg);
-      color: var(--danger);
-      border: 1px solid #FCA5A5;
-    }
-    .btn-danger:hover:not(:disabled) {
-      background-color: #FECACA;
-    }
-
-    .btn-sm {
-      padding: 0.32rem 0.65rem;
-      font-size: 0.8rem;
-    }
-
-    /* Inputs */
-    input, textarea, select {
-      width: 100%;
-      padding: 0.55rem 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.9rem;
-      color: var(--text-main);
-      background: #FFFFFF;
-      outline: none;
-    }
-
-    input:focus, textarea:focus, select:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px var(--primary-light);
-    }
-
-    label {
-      display: block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 0.3rem;
-    }
-
-    /* Auth Screen */
-    .auth-wrapper {
-      max-width: 420px;
-      margin: 3rem auto;
-      padding: 0 1rem;
-      width: 100%;
-    }
-
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 1.35rem;
-    }
-
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      background: var(--bg-subtle);
-      padding: 0.25rem;
-      border-radius: 6px;
-      margin-bottom: 1.25rem;
-    }
-
-    .auth-tab {
-      background: transparent;
-      color: var(--text-muted);
-      padding: 0.45rem;
-    }
-
-    .auth-tab.active {
-      background: #FFFFFF;
-      color: var(--primary);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-    }
-
-    .form-group {
-      margin-bottom: 0.9rem;
-    }
-
-    .divider {
-      text-align: center;
-      margin: 1rem 0;
-      font-size: 0.78rem;
-      color: var(--text-light);
-      position: relative;
-    }
-
-    .divider::before, .divider::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      width: 38%;
-      height: 1px;
-      background: var(--border);
-    }
-    .divider::before { left: 0; }
-    .divider::after { right: 0; }
-
-    /* Main Workspace Layout */
-    .app-container {
-      max-width: 1200px;
-      margin: 1.25rem auto;
-      padding: 0 1rem;
-      width: 100%;
-      flex: 1;
-      display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 1.25rem;
-    }
-
-    @media (max-width: 820px) {
-      .app-container {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Sidebar Navigation */
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .nav-menu {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .nav-btn {
-      justify-content: flex-start;
-      background: transparent;
-      color: var(--text-muted);
-      padding: 0.6rem 0.85rem;
-      font-weight: 600;
-      border-radius: 6px;
-    }
-
-    .nav-btn:hover {
-      background: var(--bg-subtle);
-      color: var(--text-main);
-    }
-
-    .nav-btn.active {
-      background: var(--primary-light);
-      color: var(--primary);
-    }
-
-    .meta-box {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    .meta-box code {
-      background: var(--bg-subtle);
-      padding: 1px 4px;
-      border-radius: 3px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--secondary);
-    }
-
-    /* Panels */
-    .panel {
-      display: none;
-    }
-    .panel.active {
-      display: block;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .panel-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--secondary);
-    }
-
-    /* Chat Box */
-    .chat-box {
-      height: 390px;
-      overflow-y: auto;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #F9FAFB;
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
-      margin-bottom: 0.85rem;
-    }
-
-    .msg {
-      max-width: 85%;
-      padding: 0.7rem 0.9rem;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .msg.user {
-      align-self: flex-end;
-      background: var(--primary);
-      color: #FFFFFF;
-    }
-
-    .msg.ai {
-      align-self: flex-start;
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      color: var(--text-main);
-    }
-
-    .msg-meta {
-      font-size: 0.7rem;
-      opacity: 0.75;
-      margin-top: 0.35rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    .chat-controls {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .chat-controls textarea {
-      flex: 1;
-      min-height: 46px;
-      max-height: 120px;
-      resize: vertical;
-    }
-
-    /* Notes Grid */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-
-    @media (max-width: 680px) {
-      .grid-2 {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .note-card {
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.9rem;
-      background: #FFFFFF;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 0.65rem;
-    }
-
-    .note-tag {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: var(--primary-light);
-      color: var(--primary);
-      text-transform: uppercase;
-    }
-
-    .note-tag.ai-tag {
-      background: var(--warning-bg);
-      color: var(--warning);
-    }
-
-    .note-title {
-      font-weight: 700;
-      font-size: 0.98rem;
-      color: var(--secondary);
-    }
-
-    .note-body {
-      font-size: 0.86rem;
-      color: var(--text-muted);
-      white-space: pre-wrap;
-      max-height: 150px;
-      overflow-y: auto;
-      line-height: 1.45;
-    }
-
-    .note-img {
-      max-width: 100%;
-      max-height: 140px;
-      object-fit: cover;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-    }
-
-    .note-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-top: 1px solid var(--bg-subtle);
-      padding-top: 0.5rem;
-      font-size: 0.74rem;
-      color: var(--text-light);
-    }
-
-    /* Toast */
-    #toast {
-      position: fixed;
-      bottom: 1.25rem;
-      right: 1.25rem;
-      background: var(--secondary);
-      color: #FFFFFF;
-      padding: 0.65rem 1rem;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-      display: none;
-      z-index: 100;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-  </style>
+  <title>Jaltron — AI Workspace</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-
-  <!-- Header -->
-  <header>
-    <div class="brand">
-      <img id="header-logo" src="favicon.png" alt="Jaltron Logo" />
-      <span>Jaltron</span>
-      <span class="brand-badge">Workspace</span>
-    </div>
-    <div id="user-bar" class="user-bar hidden">
-      <div class="user-pill">
-        <span>@<strong id="display-un">user</strong></span>
-      </div>
-      <button id="logout-btn" class="btn-secondary btn-sm">Sign Out</button>
-    </div>
-  </header>
-
-  <!-- Authentication View -->
-  <section id="auth-section" class="auth-wrapper">
-    <div class="card">
-      <div style="margin-bottom: 1rem;">
-        <h2 style="font-size: 1.25rem; color: var(--secondary);">Welcome to Jaltron</h2>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;">
-          AI study assistant, text summarizer, and cloud notes.
-        </p>
-      </div>
-
-      <div class="auth-tabs">
-        <button type="button" id="tab-signin" class="auth-tab active">Sign In</button>
-        <button type="button" id="tab-signup" class="auth-tab">Sign Up</button>
-      </div>
-
+  <!-- AUTH -->
+  <section id="auth" class="auth">
+    <div class="auth-card">
+      <img src="favicon.png" alt="Jaltron" class="auth-logo" />
+      <h1>Jaltron</h1>
+      <p class="muted">Your AI workspace for notes, plans and teamwork.</p>
+      <div class="seg" id="auth-seg"><button class="on" data-m="in">Sign in</button><button data-m="up">Sign up</button></div>
       <form id="auth-form">
-        <div id="username-field" class="form-group hidden">
-          <label for="auth-un">Username (un)</label>
-          <input type="text" id="auth-un" placeholder="e.g. aarav_dev" maxlength="24" />
-        </div>
-
-        <div class="form-group">
-          <label for="auth-email">Email Address</label>
-          <input type="email" id="auth-email" required placeholder="you@example.com" />
-        </div>
-
-        <div class="form-group">
-          <label for="auth-pass">Password</label>
-          <input type="password" id="auth-pass" required minlength="6" placeholder="Min 6 characters" />
-        </div>
-
-        <button type="submit" id="auth-submit-btn" class="btn-primary" style="width: 100%;">
-          Sign In to Jaltron
-        </button>
+        <input id="a-un" class="hidden" placeholder="Username" maxlength="24" />
+        <input id="a-em" type="email" placeholder="Email" required />
+        <input id="a-pw" type="password" placeholder="Password (min 6)" minlength="6" required />
+        <button class="btn primary wide" id="a-go">Sign in</button>
       </form>
-
-      <div class="divider">OR</div>
-
-      <button type="button" id="google-btn" class="btn-secondary" style="width: 100%;">
-        Continue with Google
-      </button>
+      <div class="or">or</div>
+      <button class="btn wide" id="a-google">Continue with Google</button>
     </div>
   </section>
 
-  <!-- Main Authenticated App -->
-  <main id="app-section" class="app-container hidden">
-    <!-- Left Sidebar -->
-    <aside class="sidebar">
-      <div class="card" style="padding: 0.75rem;">
-        <nav class="nav-menu">
-          <button class="nav-btn active" data-panel="panel-chat">AI Assistant &amp; Chat</button>
-          <button class="nav-btn" data-panel="panel-notes">My Notes (Cloud)</button>
-          <button class="nav-btn" data-panel="panel-sum">Text Summarizer</button>
-          <button class="nav-btn" data-panel="panel-saved">Saved Cloud Chats</button>
-          <button class="nav-btn" data-panel="panel-profile">Account &amp; Profile</button>
-        </nav>
-      </div>
-
-      <div class="card meta-box">
-        <strong style="color: var(--secondary); display: block; margin-bottom: 0.35rem;">Storage &amp; Keys</strong>
-        <div>User: <code>u/<span id="side-un">...</span></code></div>
-        <div>UID: <code id="side-uid">...</code></div>
-        <div style="margin-top: 0.45rem; font-size: 0.74rem;">
-          Live chat autosaves locally. Pinned notes &amp; snapshots sync to Firestore with compact timestamps.
+  <!-- APP -->
+  <div id="app" class="app hidden">
+    <aside class="side">
+      <div class="brand"><img src="favicon.png" alt="" /><b>Jaltron</b></div>
+      <div class="ws-box">
+        <label>Workspace</label>
+        <select id="ws-sel"></select>
+        <div class="row">
+          <button class="btn sm" id="ws-new">＋ New</button>
+          <button class="btn sm hidden" id="ws-people">👥 Members</button>
         </div>
       </div>
+      <nav id="nav">
+        <button data-p="notes" class="on">📝 Notes</button>
+        <button data-p="chat">✨ AI Chat</button>
+        <button data-p="team" class="ws-only">💬 Team Chat</button>
+        <button data-p="agents">🤖 Agents</button>
+        <button data-p="sum">📄 Summarizer</button>
+        <button data-p="saved">🗂️ Saved Chats</button>
+        <button data-p="set">⚙️ Settings</button>
+      </nav>
+      <div class="me"><span class="av" id="me-av">?</span><span id="me-un">user</span></div>
     </aside>
 
-    <!-- Right Content Area -->
-    <section>
-      <!-- PANEL 1: AI Chat -->
-      <div id="panel-chat" class="panel active card">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Jaltron AI Assistant</div>
-            <div style="font-size: 0.78rem; color: var(--text-muted);">
-              Powered via Vercel backend (Groq + Gemini failover)
-            </div>
-          </div>
-          <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-            <select id="ai-provider" style="width: auto; padding: 0.32rem 0.6rem; font-size: 0.8rem;">
-              <option value="auto">Auto (Groq &rarr; Gemini)</option>
-              <option value="gemini">Prefer Gemini</option>
-            </select>
-            <button id="save-chat-cloud-btn" class="btn-success btn-sm">Save Chat to Cloud</button>
-            <button id="clear-chat-btn" class="btn-secondary btn-sm">Clear Local</button>
-          </div>
+    <main class="main">
+      <!-- NOTES -->
+      <section class="panel on" id="p-notes">
+        <div class="bar">
+          <h2 id="ws-title">My Notes</h2>
+          <input id="n-search" placeholder="Search notes…" />
+          <select id="n-filter"><option value="all">All</option><option value="pin">Pinned</option><option value="self">Written</option><option value="ai">AI</option></select>
+          <button class="btn primary" id="n-new">＋ New note</button>
+          <button class="btn" id="n-ai">✨ AI note</button>
         </div>
+        <div id="notes" class="notes"></div>
+      </section>
 
-        <div id="chat-box" class="chat-box"></div>
-
-        <div class="chat-controls">
-          <textarea id="chat-input" placeholder="Ask Jaltron to explain a topic, draft a business plan, or create study notes..."></textarea>
-          <div style="display: flex; flex-direction: column; gap: 0.4rem;">
-            <button id="send-chat-btn" class="btn-primary">Send</button>
-            <button id="chat-to-note-btn" class="btn-secondary btn-sm" title="Turn prompt directly into a saved AI note">
-              Make AI Note
-            </button>
-          </div>
+      <!-- AI CHAT -->
+      <section class="panel" id="p-chat">
+        <div class="bar"><h2>AI Chat</h2>
+          <label class="chk"><input type="checkbox" id="c-ctx" /> Use my notes as context</label>
+          <button class="btn sm" id="c-save">Save chat</button>
+          <button class="btn sm" id="c-clear">Clear</button>
         </div>
+        <div id="chips" class="chips"></div>
+        <div id="c-box" class="msgs"></div>
+        <div class="composer"><textarea id="c-in" rows="2" placeholder="Ask anything…  (Enter to send, Shift+Enter for new line)"></textarea><button class="btn primary" id="c-send">Send</button></div>
+      </section>
+
+      <!-- TEAM -->
+      <section class="panel" id="p-team">
+        <div class="bar"><h2>Team Chat</h2><span class="muted" id="t-sub"></span></div>
+        <div id="t-box" class="msgs"></div>
+        <div class="composer"><textarea id="t-in" rows="2" placeholder="Message your team…  Start with @ai to ask the AI"></textarea>
+          <div class="col"><button class="btn primary" id="t-send">Send</button><button class="btn sm" id="t-ai">Ask AI</button></div></div>
+      </section>
+
+      <!-- AGENTS -->
+      <section class="panel" id="p-agents">
+        <div class="bar"><h2>Agents</h2><button class="btn primary" id="ag-new">＋ Create agent</button></div>
+        <p class="muted">Pick an agent to chat with, or build your own with custom instructions.</p>
+        <div id="ag-grid" class="grid"></div>
+      </section>
+
+      <!-- SUMMARIZER -->
+      <section class="panel" id="p-sum">
+        <div class="bar"><h2>Summarizer</h2></div>
+        <textarea id="s-in" rows="8" placeholder="Paste an article, chapter or messy notes…"></textarea>
+        <div class="row" style="margin:.7rem 0">
+          <select id="s-mode"><option value="b">Bullet summary + key terms</option><option value="f">5 exam flashcards</option><option value="a">Action plan</option><option value="e">Explain like I'm 12</option></select>
+          <button class="btn primary" id="s-go">Summarize</button>
+          <button class="btn hidden" id="s-save">Save as note</button>
+        </div>
+        <div id="s-out" class="bubble hidden"></div>
+      </section>
+
+      <!-- SAVED -->
+      <section class="panel" id="p-saved">
+        <div class="bar"><h2>Saved Chats</h2></div>
+        <div id="saved" class="grid"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="panel" id="p-set">
+        <div class="bar"><h2>Settings</h2></div>
+        <div class="card form">
+          <label>Username</label>
+          <div class="row"><input id="st-un" maxlength="24" /><button class="btn primary" id="st-un-go">Update</button></div>
+          <label>Theme</label>
+          <div class="seg" id="st-theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+          <label>Accent color</label>
+          <div class="swatches" id="st-ac"></div>
+          <label>AI engine</label>
+          <select id="st-pv"><option value="auto">Automatic</option><option value="gemini">Prefer Gemini</option></select>
+          <button class="btn danger" id="logout">Sign out</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- NOTE EDITOR -->
+  <dialog id="d-note">
+    <div class="dlg">
+      <div class="row"><input id="e-ic" class="ic" maxlength="2" placeholder="📝" /><input id="e-t" placeholder="Title" /></div>
+      <textarea id="e-b" rows="10" placeholder="Write something…"></textarea>
+      <div class="row wrap"><span class="muted">AI:</span>
+        <button class="btn sm" data-ai="Improve the writing and structure of this note.">Improve</button>
+        <button class="btn sm" data-ai="Expand this note with more useful detail.">Expand</button>
+        <button class="btn sm" data-ai="Summarize this note into short bullet points.">Summarize</button>
+        <button class="btn sm" data-ai="Fix spelling and grammar only.">Fix grammar</button>
+        <button class="btn sm" data-ai="Turn this note into a prioritized checklist of tasks.">To tasks</button>
       </div>
+      <label>Color</label><div class="swatches" id="e-col"></div>
+      <div class="row wrap"><input id="e-tg" placeholder="Tags, comma separated" />
+        <label class="chk"><input type="checkbox" id="e-pin" /> 📌 Pin</label></div>
+      <div class="row"><input type="file" id="e-img" accept="image/*" /><button class="btn sm hidden" id="e-img-rm">Remove image</button></div>
+      <div class="row end"><button class="btn danger hidden" id="e-del">Delete</button><button class="btn" id="e-cancel">Close</button><button class="btn primary" id="e-save">Save</button></div>
+    </div>
+  </dialog>
 
-      <!-- PANEL 2: Notes (Manual + AI + ImgBB) -->
-      <div id="panel-notes" class="panel card">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Notes Workspace</div>
-            <div style="font-size: 0.78rem; color: var(--text-muted);">
-              Write your own notes, generate AI notes, and attach images via ImgBB
-            </div>
-          </div>
-          <span id="notes-count" style="font-size: 0.8rem; font-weight: 600; color: var(--primary);">0 notes</span>
-        </div>
+  <!-- MEMBERS -->
+  <dialog id="d-mem"><div class="dlg">
+    <h3 id="m-title">Members</h3>
+    <div id="m-list"></div>
+    <label>Invite by username</label>
+    <div class="row"><input id="m-un" placeholder="username" /><button class="btn primary" id="m-inv">Invite</button></div>
+    <div class="row end"><button class="btn danger" id="m-leave">Leave</button><button class="btn" id="m-close">Close</button></div>
+  </div></dialog>
 
-        <!-- Create Note Box -->
-        <div style="background: var(--bg-subtle); padding: 0.9rem; border-radius: 6px; margin-bottom: 1.15rem;">
-          <div class="grid-2" style="margin-bottom: 0.65rem;">
-            <div>
-              <label for="note-title">Note Title / Topic</label>
-              <input type="text" id="note-title" placeholder="e.g. Physics Laws of Motion or Startup Idea" />
-            </div>
-            <div>
-              <label for="note-img-file">Optional Image Attachment (ImgBB)</label>
-              <input type="file" id="note-img-file" accept="image/*" style="padding: 0.38rem;" />
-            </div>
-          </div>
+  <!-- AGENT EDITOR -->
+  <dialog id="d-ag"><div class="dlg">
+    <h3>Create agent</h3>
+    <div class="row"><input id="g-ic" class="ic" maxlength="2" placeholder="🤖" /><input id="g-n" placeholder="Agent name" /></div>
+    <textarea id="g-s" rows="6" placeholder="Instructions — who is this agent and how should it behave?"></textarea>
+    <div class="row end"><button class="btn" id="g-cancel">Cancel</button><button class="btn primary" id="g-save">Create</button></div>
+  </div></dialog>
 
-          <div class="form-group" style="margin-bottom: 0.65rem;">
-            <label for="note-body">Note Content (or enter a short prompt and click "Generate with AI")</label>
-            <textarea id="note-body" rows="3" placeholder="Type your notes manually here, or write a topic and let Jaltron AI write structured study notes for you..."></textarea>
-          </div>
-
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button id="save-manual-note-btn" class="btn-primary btn-sm">Save My Note</button>
-            <button id="gen-ai-note-btn" class="btn-success btn-sm">Generate &amp; Save AI Note</button>
-          </div>
-        </div>
-
-        <!-- Notes List -->
-        <div id="notes-list" class="grid-2"></div>
-      </div>
-
-      <!-- PANEL 3: Text Summarizer -->
-      <div id="panel-sum" class="panel card">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Instant Text &amp; Chapter Summarizer</div>
-            <div style="font-size: 0.78rem; color: var(--text-muted);">
-              Paste long articles, chapters, or messy notes to extract key bullet points
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="sum-input">Source Text</label>
-          <textarea id="sum-input" rows="6" placeholder="Paste textbook paragraphs, lecture transcripts, or business drafts here..."></textarea>
-        </div>
-
-        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
-          <select id="sum-mode" style="width: auto;">
-            <option value="bullets">Bullet Summary + Key Terms</option>
-            <option value="flashcards">5 Exam Flashcards (Q&amp;A)</option>
-            <option value="action">Business Action Plan</option>
-          </select>
-          <button id="run-sum-btn" class="btn-primary">Summarize Now</button>
-          <button id="save-sum-note-btn" class="btn-success hidden">Save Summary to Notes</button>
-        </div>
-
-        <div id="sum-output-wrap" class="hidden">
-          <label>Summary Result</label>
-          <div id="sum-output" style="background: #F9FAFB; border: 1px solid var(--border); border-radius: 6px; padding: 0.9rem; white-space: pre-wrap; font-size: 0.9rem; line-height: 1.55;"></div>
-        </div>
-      </div>
-
-      <!-- PANEL 4: Saved Cloud Chats -->
-      <div id="panel-saved" class="panel card">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">Saved Cloud Chats</div>
-            <div style="font-size: 0.78rem; color: var(--text-muted);">
-              Compact chat snapshots stored in Firestore with timestamps
-            </div>
-          </div>
-        </div>
-        <div id="saved-chats-list" class="grid-2"></div>
-      </div>
-
-      <!-- PANEL 5: User Profile -->
-      <div id="panel-profile" class="panel card">
-        <div class="panel-header">
-          <div class="panel-title">User Profile &amp; Firestore Record</div>
-        </div>
-
-        <div class="form-group" style="max-width: 400px;">
-          <label for="prof-un">Username (un)</label>
-          <div style="display: flex; gap: 0.5rem;">
-            <input type="text" id="prof-un" maxlength="24" />
-            <button id="update-un-btn" class="btn-primary">Update</button>
-          </div>
-        </div>
-
-        <div style="background: var(--bg-subtle); padding: 0.9rem; border-radius: 6px; font-size: 0.85rem; line-height: 1.7;">
-          <div><strong>UID:</strong> <span id="prof-uid">-</span></div>
-          <div><strong>Email:</strong> <span id="prof-email">-</span></div>
-          <div><strong>Joined (ts):</strong> <span id="prof-joined">-</span></div>
-          <div><strong>Last Active (la):</strong> <span id="prof-active">-</span></div>
-        </div>
-      </div>
-    </section>
-  </main>
+  <!-- GENERIC INPUT -->
+  <dialog id="d-ask"><form class="dlg" method="dialog"><h3 id="k-title"></h3><input id="k-in" /><div class="row end"><button class="btn" value="x">Cancel</button><button class="btn primary" value="ok">OK</button></div></form></dialog>
 
   <div id="toast"></div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
-    import {
-      getAuth,
-      createUserWithEmailAndPassword,
-      signInWithEmailAndPassword,
-      GoogleAuthProvider,
-      signInWithPopup,
-      onAuthStateChanged,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      getDoc,
-      updateDoc,
-      collection,
-      addDoc,
-      getDocs,
-      deleteDoc,
-      query,
-      orderBy,
-      limit
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-
-    // Generate crisp classic primary favicon.png dynamically if favicon.png file is absent
-    (function setupFavicon() {
-      const canvas = document.createElement("canvas");
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#1D4ED8";
-      ctx.beginPath();
-      ctx.roundRect(0, 0, 64, 64, 14);
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 38px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("J", 32, 35);
-      const dataUrl = canvas.toDataURL("image/png");
-      document.getElementById("favicon-link").href = dataUrl;
-      const logoImg = document.getElementById("header-logo");
-      logoImg.onerror = () => { logoImg.src = dataUrl; };
-      if (!logoImg.complete || logoImg.naturalWidth === 0) logoImg.src = dataUrl;
-    })();
-
-    // Your Firebase Configuration
-    const firebaseConfig = {
-      apiKey: "AIzaSyDlqQYIPue53vx1tpm7-DYYKMZB4OatiDg",
-      authDomain: "jaltron0.firebaseapp.com",
-      projectId: "jaltron0",
-      storageBucket: "jaltron0.firebasestorage.app",
-      messagingSenderId: "934608488435",
-      appId: "1:934608488435:web:6247557aea521bad96f486",
-      measurementId: "G-RCZTTXN83K"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const analytics = getAnalytics(app);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-
-    // State
-    let currentUser = null;
-    let userProfile = null;
-    let isSignUpMode = false;
-    let localChat = [];
-
-    // Helpers
-    const $ = (id) => document.getElementById(id);
-    const nowUnix = () => Math.floor(Date.now() / 1000); // Compact 10-digit timestamp in seconds
-    const formatTs = (unixSec) => {
-      if (!unixSec) return "-";
-      return new Date(unixSec * 1000).toLocaleString([], {
-        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
-      });
-    };
-
-    function showToast(msg) {
-      const t = $("toast");
-      t.textContent = msg;
-      t.style.display = "block";
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 3200);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    // Auth Tabs Toggle
-    $("tab-signin").onclick = () => {
-      isSignUpMode = false;
-      $("tab-signin").classList.add("active");
-      $("tab-signup").classList.remove("active");
-      $("username-field").classList.add("hidden");
-      $("auth-submit-btn").textContent = "Sign In to Jaltron";
-    };
-
-    $("tab-signup").onclick = () => {
-      isSignUpMode = true;
-      $("tab-signup").classList.add("active");
-      $("tab-signin").classList.remove("active");
-      $("username-field").classList.remove("hidden");
-      $("auth-submit-btn").textContent = "Create Jaltron Account";
-    };
-
-    // Email/Password Auth
-    $("auth-form").onsubmit = async (e) => {
-      e.preventDefault();
-      const email = $("auth-email").value.trim();
-      const pass = $("auth-pass").value;
-      const customUn = $("auth-un").value.trim().replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-      const btn = $("auth-submit-btn");
-      btn.disabled = true;
-
-      try {
-        if (isSignUpMode) {
-          const cred = await createUserWithEmailAndPassword(auth, email, pass);
-          const un = customUn || email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-          await ensureUserDoc(cred.user, un);
-          showToast("Account created!");
-        } else {
-          await signInWithEmailAndPassword(auth, email, pass);
-          showToast("Signed in!");
-        }
-      } catch (err) {
-        showToast(err.message.replace("Firebase:", "").trim());
-      } finally {
-        btn.disabled = false;
-      }
-    };
-
-    // Google Sign-In
-    $("google-btn").onclick = async () => {
-      try {
-        const provider = new GoogleAuthProvider();
-        const cred = await signInWithPopup(auth, provider);
-        const fallbackUn = (cred.user.displayName || cred.user.email.split("@")[0])
-          .replace(/[^a-zA-Z0-9_]/g, "")
-          .toLowerCase()
-          .slice(0, 18);
-        await ensureUserDoc(cred.user, fallbackUn);
-        showToast("Signed in with Google!");
-      } catch (err) {
-        showToast(err.message.replace("Firebase:", "").trim());
-      }
-    };
-
-    // Logout
-    $("logout-btn").onclick = () => signOut(auth);
-
-    // Compact Firestore User Document: collection "u", fields: uid, un, em, ts (created), la (last active)
-    async function ensureUserDoc(user, preferredUn) {
-      const uRef = doc(db, "u", user.uid);
-      const snap = await getDoc(uRef);
-      const ts = nowUnix();
-
-      if (!snap.exists()) {
-        const data = {
-          uid: user.uid,
-          un: preferredUn || "user_" + user.uid.slice(0, 5),
-          em: user.email || "",
-          ts: ts,
-          la: ts
-        };
-        await setDoc(uRef, data);
-        userProfile = data;
-      } else {
-        userProfile = snap.data();
-        await updateDoc(uRef, { la: ts });
-        userProfile.la = ts;
-      }
-      renderUserProfile();
-    }
-
-    function renderUserProfile() {
-      if (!userProfile) return;
-      $("display-un").textContent = userProfile.un;
-      $("side-un").textContent = userProfile.un;
-      $("side-uid").textContent = userProfile.uid.slice(0, 10) + "...";
-      $("prof-un").value = userProfile.un;
-      $("prof-uid").textContent = userProfile.uid;
-      $("prof-email").textContent = userProfile.em;
-      $("prof-joined").textContent = formatTs(userProfile.ts);
-      $("prof-active").textContent = formatTs(userProfile.la);
-    }
-
-    // Update Username
-    $("update-un-btn").onclick = async () => {
-      const cleanUn = $("prof-un").value.trim().replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-      if (cleanUn.length < 3) return showToast("Username must be at least 3 characters.");
-      try {
-        const ts = nowUnix();
-        await updateDoc(doc(db, "u", currentUser.uid), { un: cleanUn, la: ts });
-        userProfile.un = cleanUn;
-        userProfile.la = ts;
-        renderUserProfile();
-        showToast("Username updated!");
-      } catch (err) {
-        showToast("Error: " + err.message);
-      }
-    };
-
-    // Auth Listener
-    onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
-      if (user) {
-        $("auth-section").classList.add("hidden");
-        $("app-section").classList.remove("hidden");
-        $("user-bar").classList.remove("hidden");
-        await ensureUserDoc(user);
-        loadLocalChat();
-        await Promise.all([loadNotes(), loadSavedChats()]);
-      } else {
-        $("auth-section").classList.remove("hidden");
-        $("app-section").classList.add("hidden");
-        $("user-bar").classList.add("hidden");
-      }
-    });
-
-    // Sidebar Navigation
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        $(btn.dataset.panel).classList.add("active");
-      };
-    });
-
-    // Call Vercel Serverless Backend (/api/jaltron)
-    async function callJaltronAPI(payload) {
-      const res = await fetch("/api/jaltron", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "API request failed");
-      return data;
-    }
-
-    // Local Chat History (saves in browser to preserve Firestore free writes)
-    function getChatStorageKey() {
-      return `jaltron_chat_${currentUser?.uid || "guest"}`;
-    }
-
-    function loadLocalChat() {
-      try {
-        localChat = JSON.parse(localStorage.getItem(getChatStorageKey()) || "[]");
-      } catch {
-        localChat = [];
-      }
-      if (localChat.length === 0) {
-        localChat.push({
-          r: "ai",
-          m: "Welcome to Jaltron. Ask me to summarize chapters, generate study flashcards, or draft a business plan.",
-          ts: nowUnix(),
-          eng: "System"
-        });
-      }
-      renderChat();
-    }
-
-    function saveLocalChat() {
-      // Keep last 40 messages locally
-      if (localChat.length > 40) localChat = localChat.slice(-40);
-      localStorage.setItem(getChatStorageKey(), JSON.stringify(localChat));
-    }
-
-    function renderChat() {
-      const box = $("chat-box");
-      box.innerHTML = localChat
-        .map((item, idx) => {
-          const isUser = item.r === "user";
-          return `
-            <div class="msg ${isUser ? "user" : "ai"}">
-              <div>${escapeHtml(item.m)}</div>
-              <div class="msg-meta">
-                <span>${formatTs(item.ts)}${item.eng ? " • " + escapeHtml(item.eng) : ""}</span>
-                ${!isUser && idx > 0 ? `<button class="btn-secondary btn-sm" style="padding:1px 6px;font-size:0.7rem;" onclick="window.saveMsgAsNote(${idx})">+ Save Note</button>` : ""}
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-      box.scrollTop = box.scrollHeight;
-    }
-
-    window.saveMsgAsNote = async (idx) => {
-      const msg = localChat[idx];
-      if (!msg || !currentUser) return;
-      const title = msg.m.split("\n")[0].replace(/[#*]/g, "").trim().slice(0, 48) || "AI Chat Note";
-      await createNoteRecord({ t: title, b: msg.m, tag: "ai", img: "" });
-      showToast("Saved AI reply to Notes!");
-    };
-
-    $("send-chat-btn").onclick = async () => {
-      const input = $("chat-input");
-      const text = input.value.trim();
-      if (!text) return;
-
-      input.value = "";
-      localChat.push({ r: "user", m: text, ts: nowUnix() });
-      saveLocalChat();
-      renderChat();
-
-      const btn = $("send-chat-btn");
-      btn.disabled = true;
-      btn.textContent = "Thinking...";
-
-      try {
-        const provider = $("ai-provider").value;
-        const data = await callJaltronAPI({ prompt: text, provider });
-        localChat.push({ r: "ai", m: data.reply, ts: nowUnix(), eng: data.engine });
-        saveLocalChat();
-        renderChat();
-      } catch (err) {
-        localChat.push({ r: "ai", m: "Error: " + err.message, ts: nowUnix(), eng: "Error" });
-        renderChat();
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Send";
-      }
-    };
-
-    $("chat-to-note-btn").onclick = async () => {
-      const topic = $("chat-input").value.trim();
-      if (!topic) return showToast("Type a topic in the chat box first.");
-      $("chat-input").value = "";
-      const btn = $("chat-to-note-btn");
-      btn.disabled = true;
-      btn.textContent = "Creating...";
-
-      try {
-        const data = await callJaltronAPI({
-          prompt: `Create clean, structured study/action notes on: ${topic}`,
-          system: "Write concise, high-yield notes with bullet points and key definitions."
-        });
-        await createNoteRecord({
-          t: topic.slice(0, 50),
-          b: data.reply,
-          tag: "ai",
-          img: ""
-        });
-        showToast("AI Note generated and saved to Cloud!");
-      } catch (err) {
-        showToast("Error: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Make AI Note";
-      }
-    };
-
-    $("clear-chat-btn").onclick = () => {
-      localChat = [];
-      localStorage.removeItem(getChatStorageKey());
-      loadLocalChat();
-      showToast("Local chat cleared.");
-    };
-
-    // Save Compact Chat Snapshot to Firestore: u/{uid}/c
-    $("save-chat-cloud-btn").onclick = async () => {
-      if (!currentUser || localChat.length < 2) {
-        return showToast("Have a conversation first before saving.");
-      }
-      const btn = $("save-chat-cloud-btn");
-      btn.disabled = true;
-      try {
-        const firstUserMsg = localChat.find((x) => x.r === "user")?.m || "Saved Chat";
-        // Store compactly: keep last 12 messages trimmed to save Firestore space
-        const compactMsgs = localChat.slice(-12).map((x) => ({
-          r: x.r,
-          m: x.m.slice(0, 1200),
-          ts: x.ts
-        }));
-        await addDoc(collection(db, "u", currentUser.uid, "c"), {
-          t: firstUserMsg.slice(0, 45),
-          m: compactMsgs,
-          ts: nowUnix()
-        });
-        await loadSavedChats();
-        showToast("Chat snapshot saved to Firestore!");
-      } catch (err) {
-        showToast("Save error: " + err.message);
-      } finally {
-        btn.disabled = false;
-      }
-    };
-
-    async function loadSavedChats() {
-      if (!currentUser) return;
-      const list = $("saved-chats-list");
-      try {
-        const q = query(collection(db, "u", currentUser.uid, "c"), orderBy("ts", "desc"), limit(20));
-        const snap = await getDocs(q);
-        if (snap.empty) {
-          list.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;">No cloud chats saved yet. Click "Save Chat to Cloud" in the AI tab.</p>`;
-          return;
-        }
-        list.innerHTML = snap.docs
-          .map((d) => {
-            const c = d.data();
-            const preview = (c.m || []).map((x) => `${x.r === "user" ? "You" : "AI"}: ${x.m}`).join("\n\n");
-            return `
-              <div class="note-card">
-                <div>
-                  <div class="note-title">${escapeHtml(c.t)}</div>
-                  <div class="note-body" style="margin-top:0.4rem;">${escapeHtml(preview)}</div>
-                </div>
-                <div class="note-footer">
-                  <span>Saved: ${formatTs(c.ts)}</span>
-                  <div style="display:flex;gap:0.35rem;">
-                    <button class="btn-secondary btn-sm" onclick="window.restoreCloudChat('${d.id}')">Load</button>
-                    <button class="btn-danger btn-sm" onclick="window.deleteCloudChat('${d.id}')">Delete</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-      } catch (err) {
-        list.innerHTML = `<p style="color:var(--danger);font-size:0.85rem;">Error loading chats: ${escapeHtml(err.message)}</p>`;
-      }
-    }
-
-    window.restoreCloudChat = async (docId) => {
-      const snap = await getDoc(doc(db, "u", currentUser.uid, "c", docId));
-      if (!snap.exists()) return;
-      localChat = snap.data().m || [];
-      saveLocalChat();
-      renderChat();
-      document.querySelector('[data-panel="panel-chat"]').click();
-      showToast("Chat loaded into workspace!");
-    };
-
-    window.deleteCloudChat = async (docId) => {
-      await deleteDoc(doc(db, "u", currentUser.uid, "c", docId));
-      await loadSavedChats();
-      showToast("Saved chat deleted.");
-    };
-
-    // ImgBB Upload Helper (via /api/jaltron)
-    async function uploadSelectedImage(fileInput) {
-      const file = fileInput.files?.[0];
-      if (!file) return "";
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const res = await callJaltronAPI({ action: "upload_image", imageBase64: base64 });
-      return res.url || "";
-    }
-
-    // Firestore Notes: u/{uid}/n (fields: t=title, b=body, tag="self"|"ai", img=url, ts=unix)
-    async function createNoteRecord({ t, b, tag, img }) {
-      await addDoc(collection(db, "u", currentUser.uid, "n"), {
-        t: t.slice(0, 80),
-        b: b.slice(0, 6000),
-        tag: tag || "self",
-        img: img || "",
-        ts: nowUnix()
-      });
-      await loadNotes();
-    }
-
-    $("save-manual-note-btn").onclick = async () => {
-      const t = $("note-title").value.trim() || "Untitled Note";
-      const b = $("note-body").value.trim();
-      if (!b) return showToast("Write some note content first.");
-
-      const btn = $("save-manual-note-btn");
-      btn.disabled = true;
-      btn.textContent = "Saving...";
-
-      try {
-        const imgUrl = await uploadSelectedImage($("note-img-file"));
-        await createNoteRecord({ t, b, tag: "self", img: imgUrl });
-        $("note-title").value = "";
-        $("note-body").value = "";
-        $("note-img-file").value = "";
-        showToast("Note saved to Firestore!");
-      } catch (err) {
-        showToast("Error: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Save My Note";
-      }
-    };
-
-    $("gen-ai-note-btn").onclick = async () => {
-      const topic = $("note-title").value.trim() || $("note-body").value.trim();
-      if (!topic) return showToast("Enter a topic or prompt in Title or Content first.");
-
-      const btn = $("gen-ai-note-btn");
-      btn.disabled = true;
-      btn.textContent = "Generating...";
-
-      try {
-        const imgUrl = await uploadSelectedImage($("note-img-file"));
-        const aiRes = await callJaltronAPI({
-          prompt: `Generate comprehensive, well-structured study/reference notes for: ${topic}. Context: ${$("note-body").value.trim()}`,
-          system: "You are an expert note-taker. Format with clear headings, bullet points, and key takeaways."
-        });
-        await createNoteRecord({
-          t: ($("note-title").value.trim() || topic).slice(0, 60),
-          b: aiRes.reply,
-          tag: "ai",
-          img: imgUrl
-        });
-        $("note-title").value = "";
-        $("note-body").value = "";
-        $("note-img-file").value = "";
-        showToast("AI Note generated & saved!");
-      } catch (err) {
-        showToast("Error: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Generate & Save AI Note";
-      }
-    };
-
-    async function loadNotes() {
-      if (!currentUser) return;
-      const list = $("notes-list");
-      try {
-        const q = query(collection(db, "u", currentUser.uid, "n"), orderBy("ts", "desc"), limit(40));
-        const snap = await getDocs(q);
-        $("notes-count").textContent = `${snap.size} note${snap.size === 1 ? "" : "s"}`;
-
-        if (snap.empty) {
-          list.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;">No notes yet. Create your own or generate one with AI above.</p>`;
-          return;
-        }
-
-        list.innerHTML = snap.docs
-          .map((d) => {
-            const n = d.data();
-            const isAi = n.tag === "ai";
-            return `
-              <div class="note-card">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
-                    <span class="note-tag ${isAi ? "ai-tag" : ""}">${isAi ? "AI Generated" : "My Note"}</span>
-                  </div>
-                  <div class="note-title">${escapeHtml(n.t)}</div>
-                  ${n.img ? `<img class="note-img" src="${escapeHtml(n.img)}" alt="Attachment" style="margin-top:0.45rem;" />` : ""}
-                  <div class="note-body" style="margin-top:0.45rem;">${escapeHtml(n.b)}</div>
-                </div>
-                <div class="note-footer">
-                  <span>${formatTs(n.ts)}</span>
-                  <button class="btn-danger btn-sm" onclick="window.deleteNote('${d.id}')">Delete</button>
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-      } catch (err) {
-        list.innerHTML = `<p style="color:var(--danger);font-size:0.85rem;">Error loading notes: ${escapeHtml(err.message)}</p>`;
-      }
-    }
-
-    window.deleteNote = async (docId) => {
-      await deleteDoc(doc(db, "u", currentUser.uid, "n", docId));
-      await loadNotes();
-      showToast("Note deleted.");
-    };
-
-    // Text Summarizer
-    let lastSummaryText = "";
-    $("run-sum-btn").onclick = async () => {
-      const rawText = $("sum-input").value.trim();
-      if (rawText.length < 20) return showToast("Paste at least a few sentences to summarize.");
-
-      const mode = $("sum-mode").value;
-      const modeInstruction =
-        mode === "flashcards"
-          ? "Turn this text into 5 concise Question & Answer flashcards for exam revision."
-          : mode === "action"
-          ? "Turn this text into a structured business action plan with priorities and next steps."
-          : "Summarize this text into clear, concise bullet points and highlight key terms.";
-
-      const btn = $("run-sum-btn");
-      btn.disabled = true;
-      btn.textContent = "Summarizing...";
-
-      try {
-        const res = await callJaltronAPI({
-          prompt: `${modeInstruction}\n\nTEXT:\n${rawText.slice(0, 12000)}`,
-          system: "You are a precise summarizer. Be concise, accurate, and easy to scan."
-        });
-        lastSummaryText = res.reply;
-        $("sum-output").textContent = lastSummaryText;
-        $("sum-output-wrap").classList.remove("hidden");
-        $("save-sum-note-btn").classList.remove("hidden");
-      } catch (err) {
-        showToast("Error: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Summarize Now";
-      }
-    };
-
-    $("save-sum-note-btn").onclick = async () => {
-      if (!lastSummaryText) return;
-      const title = "Summary: " + ($("sum-input").value.trim().slice(0, 35) || "Text");
-      await createNoteRecord({ t: title, b: lastSummaryText, tag: "ai", img: "" });
-      showToast("Summary saved to Notes!");
-    };
-  </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
