@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, deleteField } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 import { COLORS, SYS, esc, md, svg, icons } from "./lib.js";
 
@@ -15,7 +15,7 @@ const clean = (s) => String(s).trim().replace(/[^a-zA-Z0-9_]/g, "").toLowerCase(
 let tt; const toast = (m) => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2800); };
 icons();
 
-let me, prof, signUp = false, pendingUn = "";
+let me, prof;
 let scope = "me", workspaces = [], notes = [], tasks = [], cards = [], teamMsgs = [], chats = [], chatId = null, msgs = [];
 let unsubs = [], topUnsubs = [], editing = null, editCol = COLORS[0], editImg = "";
 const running = new Set();
@@ -39,19 +39,6 @@ function ask(title, ph = "", val = "", must = false) {
 }
 
 // ---------- auth ----------
-$("auth-seg").onclick = (e) => {
-  const m = e.target.dataset.m; if (!m) return; signUp = m === "up";
-  [...$("auth-seg").children].forEach((b) => b.classList.toggle("on", b.dataset.m === m));
-  $("a-un").classList.toggle("hidden", !signUp); $("a-un").required = signUp; $("a-go").textContent = signUp ? "Create account" : "Sign in";
-};
-$("auth-form").onsubmit = async (e) => {
-  e.preventDefault(); $("a-go").disabled = true;
-  try {
-    const em = $("a-em").value.trim(), pw = $("a-pw").value;
-    if (signUp) { pendingUn = $("a-un").value; await createUserWithEmailAndPassword(auth, em, pw); } else await signInWithEmailAndPassword(auth, em, pw);
-  } catch (err) { toast(err.message.replace("Firebase:", "").trim()); }
-  $("a-go").disabled = false;
-};
 $("a-google").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => toast(e.message.replace("Firebase:", "").trim()));
 $("logout").onclick = () => signOut(auth);
 
@@ -61,7 +48,6 @@ async function ensureUser(u) {
   if (s.exists()) prof = s.data();
   else {
     prof = { un: "", ts: now(), p: { th: "dark", ac: COLORS[0] } };
-    const w = clean(pendingUn); if (w.length >= 3 && (await freeUn(w))) prof.un = w;
     await setDoc(ref, prof);
   }
   prof.p = prof.p || { th: "dark", ac: COLORS[0] };
