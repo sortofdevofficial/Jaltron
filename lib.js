@@ -1,5 +1,5 @@
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export const COLORS = ["#8b5cf6", "#d946ef", "#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#64748b"];
+export const COLORS = ["#f2a65a", "#e8707a", "#e9c46a", "#9bc77d", "#6fb8a8", "#d58cb0", "#b8a0e6", "#a8b0ba"];
 export const SYS = "You are Jaltron, a concise, structured study and business planning assistant. Use clear headings and bullet points. Use standard Unicode emojis (✅ 📌 🚀 💡) sparingly in headings and lists. Write all math with plain Unicode symbols (π √ ² ≤ ≥ ≠ ∑ ∞ → ×) and write fractions as a/b. Never use LaTeX, $...$, tables or :shortcode: emoji names.";
 const P = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10", note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
@@ -27,14 +27,14 @@ export function md(text) {
 }
 
 // Print-ready PDF: renders into a hidden iframe and opens the browser's "Save as PDF" dialog
-export function pdf(title, body, col = "#8b5cf6", brand = true) {
+export function pdf(title, body, col = "#d9822b", brand = true) {
   const f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.append(f);
   const d = f.contentDocument; d.open();
   d.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{margin:18mm}body{font:14px/1.65 Georgia,serif;color:#1a1a24;max-width:720px;margin:0 auto}
 h1{font:700 26px/1.2 system-ui,sans-serif;margin:0 0 4px;padding-bottom:10px;border-bottom:4px solid ${col}}
 h4{font:700 16px system-ui,sans-serif;margin:20px 0 6px;color:${col}}.b{white-space:pre-wrap}ul,blockquote,h4{white-space:normal}ul{margin:6px 0 6px 20px}li{margin:3px 0}
-pre{background:#f4f2fb;padding:10px;border-radius:6px;white-space:pre-wrap;font-size:12px}code{background:#f4f2fb;padding:1px 4px;border-radius:4px;font-size:.9em}
+pre{background:#f6ecdc;padding:10px;border-radius:6px;white-space:pre-wrap;font-size:12px}code{background:#f6ecdc;padding:1px 4px;border-radius:4px;font-size:.9em}
 blockquote{border-left:3px solid ${col};margin:8px 0;padding:2px 12px;color:#555}hr{border:0;border-top:1px solid #ddd;margin:14px 0}
 .d,.f{font:12px system-ui,sans-serif;color:#888}.d{margin:6px 0 16px}.f{margin-top:30px;text-align:center}</style>
 <h1>${esc(title)}</h1><div class="d">${new Date().toLocaleDateString([], { dateStyle: "long" })}</div><div class="b">${md(body)}</div>${brand ? '<div class="f">Made with Jaltron</div>' : ""}`);

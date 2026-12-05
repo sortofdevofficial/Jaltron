@@ -56,10 +56,9 @@ async function ensureUser(u) {
   const ref = doc(db, "u", u.uid), s = await getDoc(ref);
   if (s.exists()) prof = s.data();
   else {
-    prof = { un: "", ts: now(), p: { th: "dark", ac: COLORS[0] } };
+    prof = { un: "", ts: now() };
     await setDoc(ref, prof);
   }
-  prof.p = prof.p || { th: "dark", ac: COLORS[0] };
   while (!prof.un) {
     const v = clean(await ask("Choose a username", "letters, numbers, _", "", true));
     if (v.length < 3) toast("At least 3 characters"); else if (!(await freeUn(v))) toast("That one is taken"); else { prof.un = v; await updateDoc(ref, { un: v }); }
@@ -86,12 +85,8 @@ onAuthStateChanged(auth, async (u) => {
 // ---------- appearance / settings ----------
 function setAv(el) { const ok = prof.ph && prof.ph !== "0"; el.style.backgroundImage = ok ? `url(${prof.ph})` : ""; el.textContent = ok ? "" : prof.un[0]?.toUpperCase() || "?"; }
 function paint() {
-  document.documentElement.style.setProperty("--accent", prof.p.ac);
   $("me-un").textContent = prof.un; setAv($("me-av")); setAv($("st-av")); $("st-ph-rm").classList.toggle("hidden", !(prof.ph && prof.ph !== "0")); $("st-un").value = prof.un;
-  $("st-ac").innerHTML = COLORS.map((c) => `<span class="sw ${c === prof.p.ac ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join("");
 }
-const pref = (k, v) => { prof.p[k] = v; paint(); updateDoc(doc(db, "u", me.uid), { ["p." + k]: v }); };
-$("st-ac").onclick = (e) => e.target.dataset.c && pref("ac", e.target.dataset.c);
 $("st-un-go").onclick = async () => {
   const un = clean($("st-un").value); if (un === prof.un) return;
   if (un.length < 3) return toast("At least 3 characters"); if (!(await freeUn(un))) return toast("That one is taken");
