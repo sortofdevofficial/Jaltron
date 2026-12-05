@@ -1,7 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, deleteField } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-import { COLORS, SYS, esc, md, svg, icons } from "./lib.js";
+import { getFirestore, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, deleteField, increment } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { COLORS, SYS, esc, md, svg, icons, pdf } from "./lib.js";
+import { PLANS, PAY, EXTS, checkFile, awUpload, awDelete, fileUrl, kb } from "./plans.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyDlqQYIPue53vx1tpm7-DYYKMZB4OatiDg", authDomain: "jaltron0.firebaseapp.com", projectId: "jaltron0",
@@ -27,7 +28,15 @@ async function api(payload) {
   const r = await fetch("/api/jaltron", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const d = await r.json(); if (!r.ok) throw new Error(d.error || "Request failed"); return d;
 }
-const ai = (prompt, system = SYS) => api({ prompt, system });
+const plan = () => PLANS[prof?.plan] || PLANS.free;
+const exportPdf = (t, b, c) => pdf(t, b, c, !plan().pr);
+async function ai(prompt, system = SYS) {
+  const d = today(), n = prof.aid === d ? prof.ain || 0 : 0;
+  if (n >= plan().ai) throw new Error(`Daily AI limit reached (${plan().ai}). Upgrade on the Plans page.`);
+  prof.aid = d; prof.ain = n + 1; updateDoc(doc(db, "u", me.uid), { aid: d, ain: n + 1 }).catch(() => {}); renderPlans();
+  return api({ prompt, system });
+}
+let editFiles = [], newFiles = [], rmFiles = [];
 
 function ask(title, ph = "", val = "", must = false) {
   return new Promise((res) => {
@@ -55,7 +64,7 @@ async function ensureUser(u) {
     const v = clean(await ask("Choose a username", "letters, numbers, _", "", true));
     if (v.length < 3) toast("At least 3 characters"); else if (!(await freeUn(v))) toast("That one is taken"); else { prof.un = v; await updateDoc(ref, { un: v }); }
   }
-  paint();
+  paint(); renderPlans();
   if (!prof.ph) await openPhoto(true);
 }
 
@@ -96,6 +105,7 @@ function go(p) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
   document.querySelectorAll(".panel").forEach((x) => x.classList.toggle("on", x.id === "p-" + p));
   if (p === "home") home();
+  if (p === "plans") renderPlans();
 }
 $("nav").onclick = (e) => { const b = e.target.closest("button"); b && go(b.dataset.p); };
 $("tray").onclick = () => go("tasks");
@@ -105,7 +115,7 @@ function home() {
   $("h-hi").textContent = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, ${prof.un}`;
   $("h-sub").textContent = curWs() ? `Workspace: ${curWs().n}` : "Your personal workspace";
   const open = tasks.filter((t) => t.s === "r").length;
-  $("h-stats").innerHTML = [[notes.length, "Notes"], [cards.filter((c) => c.s !== 2).length, "Open cards"], [chats.length, "AI chats"], [open, "Tasks running"], [workspaces.length, "Workspaces"]].map(([a, b]) => `<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+  $("h-stats").innerHTML = [[notes.length, "Notes"], [cards.filter((c) => c.s !== 2).length, "Open cards"], [chats.length, "AI chats"], [open, "Tasks running"], [workspaces.length, "Workspaces"], [plan().n, "Plan"]].map(([a, b]) => `<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
   $("h-recent").innerHTML = noteCards(notes.slice(0, 6));
   $("h-due").innerHTML = cards.filter((c) => c.s !== 2 && c.du).sort((a, b) => a.du.localeCompare(b.du)).slice(0, 5).map((c) => `<div class="duei" data-id="${c.id}"><span class="dot" style="background:${PC[c.p]}"></span><b>${esc(c.t)}</b><small class="${c.du < today() ? "od" : ""}">${c.du}</small></div>`).join("") || '<p class="muted">Nothing due. Add due dates on the Board.</p>';
 }
@@ -121,6 +131,7 @@ function renderWs() {
 }
 $("rail").onclick = (e) => { const b = e.target.closest("button"); if (b) b.id === "ws-new" ? newWs() : setScope(b.dataset.w); };
 async function newWs() {
+  const lim = plan().ws; if (workspaces.filter((w) => w.o === me.uid).length >= lim) return toast(`Your plan allows ${lim} workspace${lim > 1 ? "s" : ""} — see Plans`);
   const n = await ask("Name your workspace", "e.g. Study group"); if (!n) return;
   const r = await addDoc(collection(db, "w"), { n: n.slice(0, 40), o: me.uid, m: [me.uid], mu: { [me.uid]: prof.un }, ts: now() }); setScope(r.id); toast("Workspace created");
 }
@@ -152,8 +163,10 @@ $("m-leave").onclick = async () => {
 };
 
 // ---------- notes ----------
+const cover = (n) => { const im = (n.fl || []).find((f) => f.t?.startsWith("image/")); return n.img || (im ? fileUrl(im.i) : ""); };
 function noteCards(list) {
-  return list.length ? list.map((n) => `<div class="note" data-id="${n.id}" style="--c:${n.col || COLORS[0]}">${n.img ? `<img src="${esc(n.img)}" alt="" />` : ""}<h4>${n.pin ? svg("pin").replace("<svg", '<svg style="width:14px;height:14px"') + " " : ""}${esc(n.ic || "")} ${esc(n.t)}</h4><div class="b">${esc(n.b)}</div><div class="f">${n.tag === "ai" ? '<span class="tag">AI</span>' : ""}${(n.tg || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}<span style="margin-left:auto">${n.by ? esc(n.by) + " · " : ""}${fmt(n.ed || n.ts)}</span></div></div>`).join("") : `<p class="muted">Nothing here yet.</p>`;
+  return list.length ? list.map((n) => { const c = cover(n), fl = n.fl || [];
+    return `<div class="note" data-id="${n.id}" style="--c:${n.col || COLORS[0]}">${c ? `<img src="${esc(c)}" alt="" loading="lazy" />` : ""}<h4>${n.pin ? svg("pin").replace("<svg", '<svg style="width:14px;height:14px"') + " " : ""}${esc(n.ic || "")} ${esc(n.t)}</h4><div class="b">${md(n.b.slice(0, 700))}</div>${fl.length ? `<div class="chips">${fl.slice(0, 3).map((f) => `<span>${svg("file")}${esc(f.n)}</span>`).join("")}${fl.length > 3 ? `<span>+${fl.length - 3}</span>` : ""}</div>` : ""}<div class="f">${n.tag === "ai" ? '<span class="tag">AI</span>' : ""}${(n.tg || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}<span style="margin-left:auto">${n.by ? esc(n.by) + " · " : ""}${fmt(n.ed || n.ts)}</span></div></div>`; }).join("") : `<p class="muted">Nothing here yet.</p>`;
 }
 function renderNotes() {
   const q = $("n-search").value.toLowerCase(), f = $("n-filter").value;
@@ -172,7 +185,7 @@ $("e-col").onclick = (e) => { if (e.target.dataset.c) { editCol = e.target.datas
 function openEditor(id) {
   editing = id ? notes.find((n) => n.id === id) : null; const n = editing || {};
   $("e-ic").value = n.ic || ""; $("e-t").value = n.t || ""; $("e-b").value = n.b || ""; $("e-tg").value = (n.tg || []).join(", "); $("e-pin").checked = !!n.pin; $("e-img").value = "";
-  editCol = n.col || COLORS[0]; editImg = n.img || ""; paintCols(); $("e-img-rm").classList.toggle("hidden", !editImg); $("e-del").classList.toggle("hidden", !editing); $("e-pv").classList.add("hidden"); $("e-b").classList.remove("hidden"); $("d-note").showModal();
+  editCol = n.col || COLORS[0]; editImg = n.img || ""; paintCols(); $("e-img-rm").classList.toggle("hidden", !editImg); $("e-del").classList.toggle("hidden", !editing); $("e-pv").classList.add("hidden"); $("e-b").classList.remove("hidden"); editFiles = [...(n.fl || [])]; newFiles = []; rmFiles = []; $("e-file").value = ""; paintFiles(); $("d-note").showModal();
 }
 $("e-img-rm").onclick = () => { editImg = ""; $("e-img-rm").classList.add("hidden"); }; $("e-cancel").onclick = () => $("d-note").close();
 document.querySelectorAll("[data-ai]").forEach((b) => (b.onclick = async () => {
@@ -181,17 +194,39 @@ document.querySelectorAll("[data-ai]").forEach((b) => (b.onclick = async () => {
   b.disabled = false;
 }));
 $("e-save").onclick = async () => {
-  const t = $("e-t").value.trim() || "Untitled", b = $("e-b").value.trim(); if (!b && t === "Untitled") return; $("e-save").disabled = true;
+  const t = $("e-t").value.trim() || "Untitled", b = $("e-b").value.trim(); if (!b && t === "Untitled" && !newFiles.length && !editFiles.length) return; $("e-save").disabled = true; const up = [], gone = mineRm();
   try {
     const f = $("e-img").files[0];
     if (f) { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); }); editImg = (await api({ action: "upload_image", imageBase64: b64 })).url || ""; }
-    const d = { t: t.slice(0, 80), b: b.slice(0, 8000), col: editCol, ic: $("e-ic").value.trim(), pin: $("e-pin").checked, img: editImg, tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
+    for (const x of newFiles) up.push({ i: await awUpload(x), n: x.name.slice(0, 80), s: x.size, t: x.type, u: me.uid });
+    const d = { t: t.slice(0, 80), b: b.slice(0, 8000), col: editCol, ic: $("e-ic").value.trim(), pin: $("e-pin").checked, img: editImg, fl: [...editFiles.filter((x) => !rmFiles.includes(x.i)), ...up], tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
     if (editing) await updateDoc(doc(base(), "n", editing.id), { ...d, ed: now() }); else await addDoc(collection(base(), "n"), { ...d, tag: "self", ts: now(), by: prof.un });
+    rmFiles.forEach((x) => awDelete(x)); bump(up.length - gone.length, up.reduce((a, x) => a + x.s, 0) - gone.reduce((a, x) => a + x.s, 0));
     $("d-note").close(); toast("Saved");
-  } catch (e) { toast(e.message); }
+  } catch (e) { up.forEach((x) => awDelete(x.i)); toast(e.message); }
   $("e-save").disabled = false;
 };
-$("e-del").onclick = async () => { if (confirm("Delete this note?")) { await deleteDoc(doc(base(), "n", editing.id)); $("d-note").close(); } };
+$("e-del").onclick = async () => {
+  if (!confirm("Delete this note?")) return; const fl = editing.fl || [], mine = fl.filter((f) => f.u === me.uid);
+  await deleteDoc(doc(base(), "n", editing.id)); fl.forEach((f) => awDelete(f.i)); bump(-mine.length, -mine.reduce((a, f) => a + f.s, 0)); $("d-note").close();
+};
+
+// ---------- attachments (Appwrite) ----------
+const mineRm = () => editFiles.filter((f) => rmFiles.includes(f.i) && f.u === me.uid);
+const use = () => ({ c: (prof.fu || 0) - mineRm().length + newFiles.length, b: (prof.fb || 0) - mineRm().reduce((a, f) => a + f.s, 0) + newFiles.reduce((a, f) => a + f.size, 0) });
+const bump = (c, b) => { if (!c && !b) return; prof.fu = Math.max(0, (prof.fu || 0) + c); prof.fb = Math.max(0, (prof.fb || 0) + b); renderPlans(); updateDoc(doc(db, "u", me.uid), { fu: increment(c), fb: increment(b) }).catch(() => {}); };
+function paintFiles() {
+  const p = plan(), u = use(), x = (a, v) => `<button class="icon" ${a}="${v}">${svg("x")}</button>`;
+  $("e-files").innerHTML = editFiles.filter((f) => !rmFiles.includes(f.i)).map((f) => `<span class="fc"><a href="${fileUrl(f.i)}" target="_blank" rel="noopener">${svg("file")}${esc(f.n)} · ${kb(f.s)}</a>${x("data-rf", f.i)}</span>`).join("") + newFiles.map((f, i) => `<span class="fc new">${svg("file")}${esc(f.name)} · ${kb(f.size)}${x("data-nf", i)}</span>`).join("");
+  $("e-hint").textContent = `${EXTS} · max ${p.mb} MB each · ${u.c}/${p.files} files · ${kb(u.b)} of ${p.tot} MB used`;
+}
+$("e-file").onchange = (e) => {
+  const q = [];
+  for (const f of e.target.files) { const err = checkFile(f, plan(), { c: use().c + q.length, b: use().b + q.reduce((a, x) => a + x.size, 0) }); if (err) { toast(err); break; } q.push(f); }
+  newFiles.push(...q); e.target.value = ""; paintFiles();
+};
+$("e-files").onclick = (e) => { const r = e.target.closest("[data-rf]")?.dataset.rf, n = e.target.closest("[data-nf]")?.dataset.nf; if (r) rmFiles.push(r); if (n !== undefined) newFiles.splice(+n, 1); paintFiles(); };
+$("e-pdf").onclick = () => exportPdf($("e-t").value.trim() || "Untitled", $("e-b").value, editCol);
 
 // ---------- AI chats (auto-saved) ----------
 const SUGG = ["Plan my week", "Explain a topic simply", "Draft a business idea", "Make a study schedule"];
@@ -203,7 +238,7 @@ function renderChatList() {
 }
 function renderChat() {
   const box = $("c-box");
-  box.innerHTML = msgs.length ? msgs.map((x, i) => x.r === "u" || x.r === "user" ? `<div class="m me"><div class="bubble">${esc(x.m)}</div></div>` : `<div class="m"><div class="bubble ${x.x ? "typing" : ""}">${x.x ? "Thinking…" : md(x.m)}</div>${x.x ? "" : `<small><a data-cp="${i}">Copy</a> · <a data-sn="${i}">Save as note</a>${i === msgs.length - 1 ? ` · <a data-rg="1">Regenerate</a>` : ""}</small>`}</div>`).join("")
+  box.innerHTML = msgs.length ? msgs.map((x, i) => x.r === "u" || x.r === "user" ? `<div class="m me"><div class="bubble">${esc(x.m)}</div></div>` : `<div class="m"><div class="bubble ${x.x ? "typing" : ""}">${x.x ? "Thinking…" : md(x.m)}</div>${x.x ? "" : `<small><a data-cp="${i}">Copy</a> · <a data-sn="${i}">Save as note</a> · <a data-pf="${i}">PDF</a>${i === msgs.length - 1 ? ` · <a data-rg="1">Regenerate</a>` : ""}</small>`}</div>`).join("")
     : `<div class="empty"><h3>How can I help?</h3><div class="sug">${SUGG.map((s) => `<button>${s}</button>`).join("")}</div></div>`;
   box.scrollTop = box.scrollHeight;
 }
@@ -221,6 +256,7 @@ $("c-del").onclick = async () => { if (confirm("Delete this chat?")) { const id 
 $("c-box").onclick = async (e) => {
   if (e.target.closest(".sug button")) { $("c-in").value = e.target.textContent; return sendChat(); }
   if (e.target.dataset.cp) { navigator.clipboard.writeText(msgs[e.target.dataset.cp].m); return toast("Copied"); }
+  if (e.target.dataset.pf) { const m = msgs[e.target.dataset.pf].m; return exportPdf(m.split("\n")[0].replace(/[#*]/g, "").trim().slice(0, 60) || "Jaltron", m); }
   if (e.target.dataset.rg) { const u = msgs[msgs.length - 2]; if (u) { msgs.splice(-2); $("c-in").value = u.m; return sendChat(); } }
   const i = e.target.dataset.sn; if (i === undefined) return; const m = msgs[i];
   await addDoc(collection(base(), "n"), { t: m.m.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "AI note", b: m.m.slice(0, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); toast("Saved to notes");
@@ -303,9 +339,10 @@ const MODES = { b: "Summarize into clear bullet points and list key terms.", f: 
 let lastSum = "";
 $("s-go").onclick = async () => {
   const t = $("s-in").value.trim(); if (t.length < 20) return toast("Paste a bit more text"); $("s-go").disabled = true;
-  try { lastSum = (await ai(`${MODES[$("s-mode").value]}\n\nTEXT:\n${t.slice(0, 12000)}`)).reply; $("s-out").innerHTML = md(lastSum); $("s-out").classList.remove("hidden"); $("s-save").classList.remove("hidden"); } catch (e) { toast(e.message); }
+  try { lastSum = (await ai(`${MODES[$("s-mode").value]}\n\nTEXT:\n${t.slice(0, 12000)}`)).reply; $("s-out").innerHTML = md(lastSum); $("s-out").classList.remove("hidden"); $("s-save").classList.remove("hidden"); $("s-pdf").classList.remove("hidden"); } catch (e) { toast(e.message); }
   $("s-go").disabled = false;
 };
+$("s-pdf").onclick = () => exportPdf("Summary", lastSum);
 $("s-save").onclick = async () => { await addDoc(collection(base(), "n"), { t: "Summary: " + $("s-in").value.trim().slice(0, 40), b: lastSum, tag: "ai", col: COLORS[1], ts: now(), by: "Jaltron" }); toast("Saved to notes"); };
 
 // ---------- board ----------
@@ -365,7 +402,7 @@ fPaint();
 // ---------- command palette (Ctrl/Cmd+K) ----------
 let cmdI = 0, cmdL = [];
 const cmdItems = () => [
-  ...[["home", "Home"], ["notes", "Notes"], ["board", "Board"], ["chat", "AI Chats"], ["tasks", "Tasks"], ["sum", "Summarizer"], ["set", "Settings"]].map(([p, l]) => ({ l: "Go to " + l, f: () => go(p) })),
+  ...[["home", "Home"], ["notes", "Notes"], ["board", "Board"], ["chat", "AI Chats"], ["tasks", "Tasks"], ["sum", "Summarizer"], ["plans", "Plans"], ["set", "Settings"]].map(([p, l]) => ({ l: "Go to " + l, f: () => go(p) })),
   { l: "New note", f: () => { go("notes"); openEditor(null); } }, { l: "New card", f: () => { go("board"); openCard(null); } },
   { l: "New AI chat", f: () => { newChat(); go("chat"); } }, { l: "AI plan a goal", f: () => { go("board"); $("b-ai").click(); } },
   ...notes.map((n) => ({ l: "Note: " + n.t, f: () => { go("notes"); openEditor(n.id); } })),
@@ -412,3 +449,14 @@ $("ph-save").onclick = async () => {
 };
 $("st-ph").onclick = () => openPhoto(false);
 $("st-ph-rm").onclick = async () => { await updateDoc(doc(db, "u", me.uid), { ph: "0" }); prof.ph = "0"; paint(); };
+
+// ---------- plans ----------
+function renderPlans() {
+  if (!prof) return; const p = plan(), keys = Object.keys(PLANS), cur = Math.max(0, keys.indexOf(prof.plan)), used = prof.aid === today() ? prof.ain || 0 : 0;
+  const bar = (l, v, m, u = "") => `<div class="use"><div class="row"><b>${l}</b><span class="muted" style="margin-left:auto">${v}${u} / ${m}${u}</span></div><div class="meter"><span style="width:${Math.min(100, (v / m) * 100)}%"></span></div></div>`;
+  $("pl-cur").textContent = `You're on ${p.n}. Allowed files: ${EXTS}.`;
+  $("pl-use").innerHTML = bar("Attachments", prof.fu || 0, p.files) + bar("File storage", +((prof.fb || 0) / 1048576).toFixed(1), p.tot, " MB") + bar("AI requests today", used, p.ai);
+  $("pl-grid").innerHTML = keys.map((k, i) => { const x = PLANS[k], f = [`${x.files} attachments · ${x.mb} MB each`, `${x.tot} MB file storage`, `${x.ai} AI requests / day`, `${x.ws} workspace${x.ws > 1 ? "s" : ""}`, x.pr ? "PDF export, no footer" : "PDF export with footer"];
+    return `<div class="plan ${i === cur ? "cur" : ""}" style="--c:${x.c}"><h3>${x.n}</h3><div class="price">${x.pr ? "₹" + x.pr : "Free"}<small>${x.pr ? " / month" : ""}</small></div><ul>${f.map((t) => `<li>${t}</li>`).join("")}</ul><button class="btn ${i > cur ? "primary" : ""} wide" data-pl="${k}" ${i <= cur ? "disabled" : ""}>${i === cur ? "Current plan" : i < cur ? "Included" : "Upgrade"}</button></div>`; }).join("");
+}
+$("pl-grid").onclick = (e) => { const k = e.target.closest("[data-pl]")?.dataset.pl; if (k) PAY[k] ? window.open(PAY[k], "_blank", "noopener") : toast("Paid plans open soon"); };

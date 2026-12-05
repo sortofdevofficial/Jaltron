@@ -31,6 +31,7 @@
         <button data-p="team" class="ws-only"><i data-i="chat"></i>Team Chat</button>
         <button data-p="tasks"><i data-i="task"></i>Tasks<span id="nav-badge" class="badge hidden"></span></button>
         <button data-p="sum"><i data-i="doc"></i>Summarizer</button>
+        <button data-p="plans"><i data-i="crown"></i>Plans</button>
         <button data-p="set"><i data-i="set"></i>Settings</button>
       </nav>
       <div class="me"><span class="av" id="me-av">?</span><b id="me-un"></b><button class="icon" id="logout" title="Sign out"><i data-i="out"></i></button></div>
@@ -100,8 +101,15 @@
         <div class="bar"><h2>Summarizer</h2></div>
         <textarea id="s-in" rows="8" placeholder="Paste an article, chapter or messy notes…"></textarea>
         <div class="row" style="margin:.7rem 0"><select id="s-mode" style="width:auto"><option value="b">Bullet summary + key terms</option><option value="f">5 exam flashcards</option><option value="a">Action plan</option><option value="e">Explain simply</option></select>
-          <button class="btn primary" id="s-go">Summarize</button><button class="btn hidden" id="s-save">Save as note</button></div>
+          <button class="btn primary" id="s-go">Summarize</button><button class="btn hidden" id="s-save">Save as note</button><button class="btn hidden" id="s-pdf">Export PDF</button></div>
         <div id="s-out" class="bubble hidden"></div>
+      </section>
+
+      <section class="panel" id="p-plans">
+        <div class="bar"><h2>Plans</h2></div>
+        <p class="muted" id="pl-cur"></p>
+        <div class="card wideform" id="pl-use"></div>
+        <div class="plans" id="pl-grid"></div>
       </section>
 
       <section class="panel" id="p-set">
@@ -121,7 +129,7 @@
   <dialog id="d-note"><div class="dlg">
     <div class="row"><input id="e-ic" class="ic" maxlength="2" placeholder="📝" /><input id="e-t" placeholder="Title" /></div>
     <textarea id="e-b" rows="10" placeholder="Write something…"></textarea><div id="e-pv" class="bubble hidden" style="max-height:280px;overflow:auto"></div>
-    <div class="row wrap"><button class="btn sm" id="e-pvb"><i data-i="eye"></i>Preview</button><span class="muted">AI:</span>
+    <div class="row wrap"><button class="btn sm" id="e-pvb"><i data-i="eye"></i>Preview</button><button class="btn sm" id="e-pdf"><i data-i="doc"></i>Export PDF</button><span class="muted">AI:</span>
       <button class="btn sm" data-ai="Improve the writing and structure of this note.">Improve</button>
       <button class="btn sm" data-ai="Expand this note with more useful detail.">Expand</button>
       <button class="btn sm" data-ai="Summarize this note into short bullet points.">Summarize</button>
@@ -129,6 +137,8 @@
       <button class="btn sm" data-ai="Turn this note into a prioritized checklist of tasks.">To tasks</button></div>
     <label>Color</label><div class="swatches" id="e-col"></div>
     <div class="row wrap"><input id="e-tg" placeholder="Tags, comma separated" style="flex:1" /><label class="chk"><input type="checkbox" id="e-pin" /> Pin</label></div>
+    <label>Attachments</label><input type="file" id="e-file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx" /><div id="e-files" class="files"></div><small class="muted" id="e-hint"></small>
+    <label>Cover image</label>
     <div class="row"><input type="file" id="e-img" accept="image/*" /><button class="btn sm hidden" id="e-img-rm">Remove image</button></div>
     <div class="row end"><button class="btn danger hidden" id="e-del">Delete</button><button class="btn" id="e-cancel">Close</button><button class="btn primary" id="e-save">Save</button></div>
   </div></dialog>

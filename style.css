@@ -103,3 +103,16 @@ h1,#c-title,.ftime{background:var(--grad);-webkit-background-clip:text;backgroun
 .av{background-size:cover;background-position:center}.av.big{width:64px;height:64px;font-size:1.5rem}.av.huge{width:120px;height:120px;font-size:2.6rem;margin:.5rem 0}
 dialog{border:1px solid var(--bd)}
 @media(max-width:820px){.app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}.rail{flex-direction:row;overflow-x:auto;padding:.5rem;border-right:0;border-bottom:1px solid var(--bd)}.rsep{width:2px;height:30px}.wi.on::before{display:none}}
+
+/* ===== notes, attachments, plans ===== */
+.note .b{white-space:pre-wrap;max-height:190px;font-size:.84rem;line-height:1.55}.note .b h4{color:var(--c);margin:.5rem 0 .2rem;font-size:.9rem}
+.note .b ul,.note .b h4,.note .b blockquote{white-space:normal}.note .b ul{margin:.2rem 0 .2rem 1.1rem}.note .b blockquote{border-left:3px solid var(--c);padding-left:.6rem;margin:.3rem 0}.note .b pre,.note .b code{font-size:.75rem}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem}
+.chips span,.fc{display:inline-flex;align-items:center;gap:.3rem;font-size:.72rem;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,var(--soft));max-width:100%}
+.chips span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chips svg,.fc svg{width:13px;height:13px;flex:none}
+.files{display:flex;flex-wrap:wrap;gap:.4rem}.fc a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem}.fc .icon{padding:1px}.fc.new{outline:1px dashed var(--accent)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.plan{--c:var(--accent);background:var(--card);border:1px solid var(--bd);border-top:4px solid var(--c);border-radius:var(--r);padding:1.2rem;box-shadow:var(--sh);display:flex;flex-direction:column;gap:.7rem}
+.plan.cur{outline:2px solid var(--c)}.plan h3{margin:0;color:var(--c)}.price{font-size:2rem;font-weight:800}.price small{font-size:.8rem;font-weight:500;color:var(--mut)}
+.plan ul{list-style:none;flex:1;display:flex;flex-direction:column;gap:.45rem;font-size:.85rem}.plan li::before{content:"✓ ";color:var(--c);font-weight:800}
+.use{margin-bottom:.8rem}.use:last-child{margin:0}.meter{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:.35rem}.meter span{display:block;height:100%;background:var(--grad);border-radius:9px}

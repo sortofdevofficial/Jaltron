@@ -9,14 +9,34 @@ const P = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", send: "M4 12l16-8-6 16-3-7z",
   spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", search: "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4",
   out: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9", check: "M5 12l5 5 9-10", x: "M6 6l12 12M18 6L6 18",
-  clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2", redo: "M20 11a8 8 0 10-2 6M20 4v7h-7", board: "M4 5h5v14H4zM10 5h4v9h-4zM15 5h5v12h-5z", mic: "M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", play: "M7 4l13 8-13 8z", pause: "M8 5v14M16 5v14"
+  clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2", redo: "M20 11a8 8 0 10-2 6M20 4v7h-7", board: "M4 5h5v14H4zM10 5h4v9h-4zM15 5h5v12h-5z", mic: "M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z", play: "M7 4l13 8-13 8z", pause: "M8 5v14M16 5v14",
+  file: "M6 3h9l4 4v14H6zM14 3v5h5", crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z"
 };
 export const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ""}"/></svg>`;
 export const icons = (r = document) => r.querySelectorAll("i[data-i]").forEach((e) => (e.innerHTML = svg(e.dataset.i)));
+
+// Small markdown renderer: headings, bold, italic, code, lists, checkboxes, quotes, rules
 export function md(text) {
   let s = esc(text);
   s = s.replace(/```([\s\S]*?)```/g, (_, c) => `<pre>${c.replace(/^\w*\n/, "")}</pre>`);
-  s = s.replace(/^#{1,4} (.+)$/gm, "<h4>$1</h4>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>");
-  s = s.replace(/^\s*[-*•] (.+)$/gm, "<li>$1</li>").replace(/(?:<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.trim()}</ul>`);
-  return s.replace(/(<\/(?:ul|h4|pre)>)\n/g, "$1");
+  s = s.replace(/^#{1,4} (.+)$/gm, "<h4>$1</h4>").replace(/^---+$/gm, "<hr>").replace(/^&gt; (.+)$/gm, "<blockquote>$1</blockquote>");
+  s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(?<![*\w])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![*\w])/g, "<em>$1</em>").replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  s = s.replace(/^\s*[-*] \[([ xX])\] (.+)$/gm, (_, c, t) => `<li>${c === " " ? "☐" : "☑"} ${t}</li>`).replace(/^\s*(?:[-*•]|\d+[.)]) (.+)$/gm, "<li>$1</li>");
+  s = s.replace(/(?:<li>.*<\/li>\n?)+/g, (m) => `<ul>${m.trim()}</ul>`);
+  return s.replace(/(<\/(?:ul|h4|pre|blockquote)>|<hr>)\n/g, "$1");
+}
+
+// Print-ready PDF: renders into a hidden iframe and opens the browser's "Save as PDF" dialog
+export function pdf(title, body, col = "#8b5cf6", brand = true) {
+  const f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.append(f);
+  const d = f.contentDocument; d.open();
+  d.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{margin:18mm}body{font:14px/1.65 Georgia,serif;color:#1a1a24;max-width:720px;margin:0 auto}
+h1{font:700 26px/1.2 system-ui,sans-serif;margin:0 0 4px;padding-bottom:10px;border-bottom:4px solid ${col}}
+h4{font:700 16px system-ui,sans-serif;margin:20px 0 6px;color:${col}}.b{white-space:pre-wrap}ul,blockquote,h4{white-space:normal}ul{margin:6px 0 6px 20px}li{margin:3px 0}
+pre{background:#f4f2fb;padding:10px;border-radius:6px;white-space:pre-wrap;font-size:12px}code{background:#f4f2fb;padding:1px 4px;border-radius:4px;font-size:.9em}
+blockquote{border-left:3px solid ${col};margin:8px 0;padding:2px 12px;color:#555}hr{border:0;border-top:1px solid #ddd;margin:14px 0}
+.d,.f{font:12px system-ui,sans-serif;color:#888}.d{margin:6px 0 16px}.f{margin-top:30px;text-align:center}</style>
+<h1>${esc(title)}</h1><div class="d">${new Date().toLocaleDateString([], { dateStyle: "long" })}</div><div class="b">${md(body)}</div>${brand ? '<div class="f">Made with Jaltron</div>' : ""}`);
+  d.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }, 400);
 }
