@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, deleteField, increment } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-import { COLORS, SYS, esc, md, svg, icons, pdf } from "./lib.js";
+import { COLORS, SYS, esc, md, svg, icons, pdf, tidy, cut, first, EMOJI, SYMS } from "./lib.js";
 import { PLANS, PAY, EXTS, checkFile, awUpload, awDelete, fileUrl, kb } from "./plans.js";
 
 const app = initializeApp({
@@ -34,7 +34,7 @@ async function ai(prompt, system = SYS) {
   const d = today(), n = prof.aid === d ? prof.ain || 0 : 0;
   if (n >= plan().ai) throw new Error(`Daily AI limit reached (${plan().ai}). Upgrade on the Plans page.`);
   prof.aid = d; prof.ain = n + 1; updateDoc(doc(db, "u", me.uid), { aid: d, ain: n + 1 }).catch(() => {}); renderPlans();
-  return api({ prompt, system });
+  const r = await api({ prompt, system }); r.reply = tidy(r.reply); return r;
 }
 let editFiles = [], newFiles = [], rmFiles = [];
 
@@ -86,13 +86,11 @@ onAuthStateChanged(auth, async (u) => {
 // ---------- appearance / settings ----------
 function setAv(el) { const ok = prof.ph && prof.ph !== "0"; el.style.backgroundImage = ok ? `url(${prof.ph})` : ""; el.textContent = ok ? "" : prof.un[0]?.toUpperCase() || "?"; }
 function paint() {
-  document.documentElement.dataset.theme = prof.p.th; document.documentElement.style.setProperty("--accent", prof.p.ac);
+  document.documentElement.style.setProperty("--accent", prof.p.ac);
   $("me-un").textContent = prof.un; setAv($("me-av")); setAv($("st-av")); $("st-ph-rm").classList.toggle("hidden", !(prof.ph && prof.ph !== "0")); $("st-un").value = prof.un;
-  [...$("st-theme").children].forEach((b) => b.classList.toggle("on", b.dataset.v === prof.p.th));
   $("st-ac").innerHTML = COLORS.map((c) => `<span class="sw ${c === prof.p.ac ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join("");
 }
 const pref = (k, v) => { prof.p[k] = v; paint(); updateDoc(doc(db, "u", me.uid), { ["p." + k]: v }); };
-$("st-theme").onclick = (e) => e.target.dataset.v && pref("th", e.target.dataset.v);
 $("st-ac").onclick = (e) => e.target.dataset.c && pref("ac", e.target.dataset.c);
 $("st-un-go").onclick = async () => {
   const un = clean($("st-un").value); if (un === prof.un) return;
@@ -173,12 +171,12 @@ function renderNotes() {
   $("notes").innerHTML = noteCards(notes.filter((n) => (f === "all" || (f === "pin" ? n.pin : n.tag === f)) && (n.t + n.b + (n.tg || []).join(" ")).toLowerCase().includes(q)).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ts - a.ts));
 }
 $("n-search").oninput = $("n-filter").onchange = renderNotes;
-for (const id of ["notes", "h-recent"]) $(id).onclick = (e) => { const c = e.target.closest(".note"); c && openEditor(c.dataset.id); };
+for (const id of ["notes", "h-recent"]) $(id).onclick = (e) => { const c = e.target.closest(".note"); c && openReader(c.dataset.id); };
 $("n-new").onclick = () => openEditor(null);
 $("n-ai").onclick = async () => {
   const t = await ask("What should Jaltron write notes about?", "e.g. Photosynthesis"); if (!t) return; toast("Writing…");
   const b = base();
-  try { const r = await ai(`Write clear, well-structured notes about: ${t}`); await addDoc(collection(b, "n"), { t: t.slice(0, 80), b: r.reply.slice(0, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); } catch (e) { toast(e.message); }
+  try { const r = await ai(`Write clear, well-structured notes about: ${t}`); await addDoc(collection(b, "n"), { t: t.slice(0, 80), b: cut(r.reply, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); } catch (e) { toast(e.message); }
 };
 const paintCols = () => ($("e-col").innerHTML = COLORS.map((c) => `<span class="sw ${c === editCol ? "on" : ""}" style="background:${c}" data-c="${c}"></span>`).join(""));
 $("e-col").onclick = (e) => { if (e.target.dataset.c) { editCol = e.target.dataset.c; paintCols(); } };
@@ -199,7 +197,7 @@ $("e-save").onclick = async () => {
     const f = $("e-img").files[0];
     if (f) { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); }); editImg = (await api({ action: "upload_image", imageBase64: b64 })).url || ""; }
     for (const x of newFiles) up.push({ i: await awUpload(x), n: x.name.slice(0, 80), s: x.size, t: x.type, u: me.uid });
-    const d = { t: t.slice(0, 80), b: b.slice(0, 8000), col: editCol, ic: $("e-ic").value.trim(), pin: $("e-pin").checked, img: editImg, fl: [...editFiles.filter((x) => !rmFiles.includes(x.i)), ...up], tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
+    const d = { t: cut(t, 80), b: cut(b, 8000), col: editCol, ic: first($("e-ic").value), pin: $("e-pin").checked, img: editImg, fl: [...editFiles.filter((x) => !rmFiles.includes(x.i)), ...up], tg: $("e-tg").value.split(",").map((x) => x.trim().replace(/^#/, "")).filter(Boolean).slice(0, 6) };
     if (editing) await updateDoc(doc(base(), "n", editing.id), { ...d, ed: now() }); else await addDoc(collection(base(), "n"), { ...d, tag: "self", ts: now(), by: prof.un });
     rmFiles.forEach((x) => awDelete(x)); bump(up.length - gone.length, up.reduce((a, x) => a + x.s, 0) - gone.reduce((a, x) => a + x.s, 0));
     $("d-note").close(); toast("Saved");
@@ -259,7 +257,7 @@ $("c-box").onclick = async (e) => {
   if (e.target.dataset.pf) { const m = msgs[e.target.dataset.pf].m; return exportPdf(m.split("\n")[0].replace(/[#*]/g, "").trim().slice(0, 60) || "Jaltron", m); }
   if (e.target.dataset.rg) { const u = msgs[msgs.length - 2]; if (u) { msgs.splice(-2); $("c-in").value = u.m; return sendChat(); } }
   const i = e.target.dataset.sn; if (i === undefined) return; const m = msgs[i];
-  await addDoc(collection(base(), "n"), { t: m.m.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "AI note", b: m.m.slice(0, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); toast("Saved to notes");
+  await addDoc(collection(base(), "n"), { t: m.m.split("\n")[0].replace(/[#*]/g, "").slice(0, 60) || "AI note", b: cut(m.m, 8000), tag: "ai", col: COLORS[3], ts: now(), by: "Jaltron" }); toast("Saved to notes");
 };
 async function persist() {
   const m = msgs.filter((x) => !x.x).slice(-60).map((x) => ({ r: x.r, m: x.m.slice(0, 6000) }));
@@ -309,8 +307,8 @@ async function runTask(ref, notesCol, p, keep) {
   running.add(ref.id); tray();
   try {
     const r = await ai(PRE[p.type] + p.text);
-    await updateDoc(ref, { s: "d", o: r.reply.slice(0, 8000), dn: now() });
-    if (keep) await addDoc(notesCol, { t: p.text.slice(0, 70), b: r.reply.slice(0, 8000), tag: "ai", col: COLORS[2], ts: now(), by: "Jaltron" });
+    await updateDoc(ref, { s: "d", o: cut(r.reply, 8000), dn: now() });
+    if (keep) await addDoc(notesCol, { t: p.text.slice(0, 70), b: cut(r.reply, 8000), tag: "ai", col: COLORS[2], ts: now(), by: "Jaltron" });
     toast("Task finished: " + p.text.slice(0, 30)); if (document.hidden && window.Notification?.permission === "granted") new Notification("Jaltron", { body: "Finished: " + p.text.slice(0, 60) });
   } catch (e) { await updateDoc(ref, { s: "e", o: e.message }).catch(() => {}); }
   running.delete(ref.id); tray();
@@ -405,7 +403,7 @@ const cmdItems = () => [
   ...[["home", "Home"], ["notes", "Notes"], ["board", "Board"], ["chat", "AI Chats"], ["tasks", "Tasks"], ["sum", "Summarizer"], ["plans", "Plans"], ["set", "Settings"]].map(([p, l]) => ({ l: "Go to " + l, f: () => go(p) })),
   { l: "New note", f: () => { go("notes"); openEditor(null); } }, { l: "New card", f: () => { go("board"); openCard(null); } },
   { l: "New AI chat", f: () => { newChat(); go("chat"); } }, { l: "AI plan a goal", f: () => { go("board"); $("b-ai").click(); } },
-  ...notes.map((n) => ({ l: "Note: " + n.t, f: () => { go("notes"); openEditor(n.id); } })),
+  ...notes.map((n) => ({ l: "Note: " + n.t, f: () => { go("notes"); openReader(n.id); } })),
   ...cards.map((c) => ({ l: "Card: " + c.t, f: () => { go("board"); openCard(c.id); } })),
   ...chats.map((c) => ({ l: "Chat: " + c.t, f: () => { openChat(c.id); go("chat"); } }))
 ];
@@ -460,3 +458,47 @@ function renderPlans() {
     return `<div class="plan ${i === cur ? "cur" : ""}" style="--c:${x.c}"><h3>${x.n}</h3><div class="price">${x.pr ? "₹" + x.pr : "Free"}<small>${x.pr ? " / month" : ""}</small></div><ul>${f.map((t) => `<li>${t}</li>`).join("")}</ul><button class="btn ${i > cur ? "primary" : ""} wide" data-pl="${k}" ${i <= cur ? "disabled" : ""}>${i === cur ? "Current plan" : i < cur ? "Included" : "Upgrade"}</button></div>`; }).join("");
 }
 $("pl-grid").onclick = (e) => { const k = e.target.closest("[data-pl]")?.dataset.pl; if (k) PAY[k] ? window.open(PAY[k], "_blank", "noopener") : toast("Paid plans open soon"); };
+
+// ---------- emoji / symbol pickers ----------
+const pick = (id, list, fn) => { $(id).innerHTML = list.map((x) => `<button type="button">${x}</button>`).join(""); $(id).onclick = (e) => e.target.tagName === "BUTTON" && fn(e.target.textContent); };
+pick("e-emo", EMOJI, (x) => ($("e-ic").value = x));
+pick("e-sym", SYMS, (x) => { const t = $("e-b"); t.setRangeText(x, t.selectionStart, t.selectionEnd, "end"); t.focus(); });
+
+// ---------- reader (paged, PDF-like) ----------
+const GAP = 100;
+let rd = null, rPage = 0, rPages = 1, rBusy = false, rFs = 1;
+const rFlow = () => $("r-flow"), tr = (i) => `translateX(${-i * (rFlow().clientWidth + GAP)}px)`;
+function readHtml(n) {
+  const c = cover(n), fl = n.fl || [], im = fl.filter((f) => f.t?.startsWith("image/") && fileUrl(f.i) !== c), ot = fl.filter((f) => !f.t?.startsWith("image/"));
+  return `${c ? `<img class="rcover" src="${esc(c)}" alt="">` : ""}<h2 class="rt">${esc(n.ic || "")} ${esc(n.t)}</h2><div class="rm">${n.by ? esc(n.by) + " · " : ""}${fmt(n.ed || n.ts)}${(n.tg || []).map((t) => ` · #${esc(t)}`).join("")}</div>${md(n.b)}${im.length + ot.length ? `<h4>Attachments</h4>${im.map((f) => `<img class="rimg" src="${fileUrl(f.i)}" alt="${esc(f.n)}">`).join("")}${ot.map((f) => `<div class="rf"><a href="${fileUrl(f.i)}" target="_blank" rel="noopener">📎 ${esc(f.n)} · ${kb(f.s)}</a></div>`).join("")}` : ""}`;
+}
+function showPage() {
+  rFlow().style.transform = tr(rPage); $("r-pg").textContent = `Page ${rPage + 1} of ${rPages}`; $("r-prog").style.width = ((rPage + 1) / rPages) * 100 + "%";
+  $("r-prev").disabled = !rPage; $("r-next").disabled = rPage >= rPages - 1;
+}
+function paginate(keep) {
+  const f = rFlow(), w = f.clientWidth; if (!w) return;
+  f.style.transform = "none"; rPages = Math.max(1, Math.round((f.scrollWidth + GAP) / (w + GAP)));
+  rPage = keep ? Math.min(rPage, rPages - 1) : 0; showPage();
+}
+function turn(d) {
+  const n = rPage + d; if (rBusy || n < 0 || n >= rPages) return; rBusy = true;
+  const leaf = $("r-sheet").cloneNode(true), lf = leaf.firstElementChild;
+  leaf.removeAttribute("id"); lf.removeAttribute("id"); leaf.classList.add("leaf"); if (d < 0) lf.style.transform = tr(n);
+  $("r-book").append(leaf); if (d > 0) { rPage = n; showPage(); }
+  const a = [{ transform: "rotateY(0)", filter: "brightness(1)" }, { transform: "rotateY(-180deg)", filter: "brightness(.7)" }];
+  leaf.animate(d > 0 ? a : a.reverse(), { duration: 650, easing: "cubic-bezier(.45,.05,.25,1)", fill: "forwards" }).onfinish = () => { if (d < 0) { rPage = n; showPage(); } leaf.remove(); rBusy = false; };
+}
+function openReader(id) {
+  rd = notes.find((n) => n.id === id); if (!rd) return; rBusy = false;
+  $("r-title").textContent = `${rd.ic || ""} ${rd.t}`; $("r-book").style.setProperty("--nc", rd.col || COLORS[0]);
+  rFlow().innerHTML = readHtml(rd); $("d-read").showModal(); requestAnimationFrame(() => paginate(false));
+}
+const fs = (d) => { rFs = Math.min(1.6, Math.max(0.8, rFs + d)); $("r-book").style.setProperty("--rf", rFs); paginate(true); };
+$("r-next").onclick = () => turn(1); $("r-prev").onclick = () => turn(-1); $("r-fp").onclick = () => fs(0.1); $("r-fm").onclick = () => fs(-0.1);
+$("r-x").onclick = () => $("d-read").close(); $("r-pdf").onclick = () => exportPdf(rd.t, rd.b, rd.col);
+$("r-edit").onclick = () => { const id = rd.id; $("d-read").close(); openEditor(id); };
+$("d-read").onkeydown = (e) => { const k = e.key, f = k === "ArrowRight" || k === "PageDown" || k === " ", b = k === "ArrowLeft" || k === "PageUp"; if (f || b) { e.preventDefault(); turn(f ? 1 : -1); } };
+let sx = 0; $("r-book").onpointerdown = (e) => (sx = e.clientX); $("r-book").onpointerup = (e) => { const dx = e.clientX - sx; if (Math.abs(dx) > 50) turn(dx < 0 ? 1 : -1); };
+$("r-book").onwheel = (e) => { if (Math.abs(e.deltaY) > 20) { e.preventDefault(); turn(e.deltaY > 0 ? 1 : -1); } };
+rFlow().addEventListener("load", () => paginate(true), true); window.addEventListener("resize", () => $("d-read").open && paginate(true));

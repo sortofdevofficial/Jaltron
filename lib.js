@@ -1,6 +1,6 @@
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const COLORS = ["#8b5cf6", "#d946ef", "#6366f1", "#06b6d4", "#10b981", "#f59e0b", "#ef4444", "#64748b"];
-export const SYS = "You are Jaltron, a concise, structured study and business planning assistant. Use clear headings and bullet points.";
+export const SYS = "You are Jaltron, a concise, structured study and business planning assistant. Use clear headings and bullet points. Use standard Unicode emojis (✅ 📌 🚀 💡) sparingly in headings and lists. Write all math with plain Unicode symbols (π √ ² ≤ ≥ ≠ ∑ ∞ → ×) and write fractions as a/b. Never use LaTeX, $...$, tables or :shortcode: emoji names.";
 const P = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10", note: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
   chat: "M4 5h16v11H9l-5 4z", team: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 100-6M21 20c0-2-1.5-3.6-4-4.4",
@@ -40,3 +40,26 @@ blockquote{border-left:3px solid ${col};margin:8px 0;padding:2px 12px;color:#555
 <h1>${esc(title)}</h1><div class="d">${new Date().toLocaleDateString([], { dateStyle: "long" })}</div><div class="b">${md(body)}</div>${brand ? '<div class="f">Made with Jaltron</div>' : ""}`);
   d.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }, 400);
 }
+
+// ---------- Unicode helpers ----------
+export const EMOJI = [..."📝📚🎓💡🚀🎯✅📌⭐🔥💼📈🧠⚡⏰🔬🧮📖🏆💬🔑🌱🎨🧪"];
+export const SYMS = [..."π√∑∞≈≠≤≥±×÷²³½¼→⇒↔∈∫∂Δθλμσ°✓★•☐☑"];
+export const first = (s) => { s = String(s).trim(); return (Intl.Segmenter ? [...new Intl.Segmenter().segment(s)][0]?.segment : Array.from(s)[0]) || ""; };
+export const cut = (s, n) => (s.length <= n ? s : Array.from(s).slice(0, n).join(""));
+
+const TEX = { pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", lambda: "λ", mu: "μ", sigma: "σ", Sigma: "Σ", omega: "ω", Omega: "Ω", phi: "φ", epsilon: "ε", rho: "ρ", tau: "τ", eta: "η", sum: "∑", prod: "∏", int: "∫", infty: "∞", leq: "≤", le: "≤", geq: "≥", ge: "≥", neq: "≠", ne: "≠", approx: "≈", equiv: "≡", times: "×", cdot: "·", div: "÷", pm: "±", mp: "∓", to: "→", rightarrow: "→", Rightarrow: "⇒", leftarrow: "←", leftrightarrow: "↔", Leftrightarrow: "⇔", sqrt: "√", partial: "∂", nabla: "∇", in: "∈", subset: "⊂", cup: "∪", cap: "∩", forall: "∀", exists: "∃", degree: "°", ldots: "…", dots: "…", cdots: "⋯", angle: "∠", propto: "∝", left: "", right: "", quad: " ", qquad: "  " };
+const SC = { rocket: "🚀", bulb: "💡", white_check_mark: "✅", memo: "📝", books: "📚", star: "⭐", fire: "🔥", warning: "⚠️", pushpin: "📌", dart: "🎯", alarm_clock: "⏰", brain: "🧠", zap: "⚡", chart_with_upwards_trend: "📈", briefcase: "💼", trophy: "🏆", key: "🔑", mortar_board: "🎓", sparkles: "✨", check: "✅", x: "❌" };
+const SUP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", n: "ⁿ", i: "ⁱ" };
+const SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉", "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎", a: "ₐ", e: "ₑ", o: "ₒ", x: "ₓ", n: "ₙ", i: "ᵢ", j: "ⱼ" };
+const map = (t, m, p) => (t.split("").every((c) => m[c]) ? t.split("").map((c) => m[c]).join("") : `${p}(${t})`);
+const tex = (t) => t
+  .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1")
+  .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, a, b) => { const w = (x) => (/^[\w.]+$/.test(x) ? x : `(${x})`); return `${w(a)}/${w(b)}`; })
+  .replace(/\\sqrt\{([^{}]+)\}/g, (_, a) => (/^\w+$/.test(a) ? `√${a}` : `√(${a})`))
+  .replace(/\\([a-zA-Z]+)/g, (m, k) => TEX[k] ?? m).replace(/\\[,;!]/g, " ")
+  .replace(/\^\{([^{}]+)\}|\^(\d+)/g, (_, a, b) => map(a || b, SUP, "^")).replace(/_\{([^{}]+)\}/g, (_, a) => map(a, SUB, "_"));
+const mathify = (t) => tex(t).replace(/([A-Za-z)])_(\d)/g, (_, a, d) => a + SUB[d]);
+const fixMath = (t) => tex(t.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$([^$\n]+)\$/g, (m, a, b, c, d) => { const x = a ?? b ?? c ?? d; return a ?? b ?? c ?? /[\\^_]/.test(x) ? mathify(x.trim()) : m; })).replace(/:([a-z_]+):/g, (m, k) => SC[k] || m);
+// Cleans AI text: odd invisible spaces/hyphens, LaTeX -> Unicode, :shortcodes: -> emoji (code blocks untouched)
+export const tidy = (s) => String(s ?? "").replace(/[\u00A0\u2002\u2003\u2007\u2009\u200A\u202F]/g, " ").replace(/[\u2010\u2011\u2012]/g, "-").replace(/[\u200B\u2060\uFEFF]/g, "")
+  .split(/(```[\s\S]*?```|`[^`\n]*`)/).map((p, i) => (i % 2 ? p : fixMath(p))).join("");
