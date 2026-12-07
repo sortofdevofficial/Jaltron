@@ -1,11 +1,12 @@
 import { db, now, E, wrap, user, activate } from "./_lib.js";
 import { PLANS } from "../plans.js";
 
+const ADMINS = ["HUZ7CC8riHQTNivdnYZzP1UYiIk2"]; // admin account IDs (you can also add more in the ADMIN_UIDS env var)
 const clean = (s) => String(s || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
 
 export default wrap(async (req, res) => {
   const u = await user(req);
-  if (!(process.env.ADMIN_UIDS || "").split(",").map((x) => x.trim()).filter(Boolean).includes(u.uid)) throw E(403, "Not an admin");
+  if (![...ADMINS, ...(process.env.ADMIN_UIDS || "").split(",").map((x) => x.trim())].includes(u.uid)) throw E(403, "Not an admin");
   const b = req.body || {}, out = (x) => res.json(x), down = (uid) => db.doc(`s/${uid}`).set({ plan: "free", exp: 0 }, { merge: true });
 
   switch (b.a) {
