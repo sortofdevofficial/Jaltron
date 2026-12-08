@@ -11,14 +11,14 @@
 | Thing | Value |
 |---|---|
 | Frontend | `index.html` + `style.css` + `app.js` (ES modules, no framework, no build required to run) |
-| Backend | Vercel serverless functions in `api/`: `jaltron` (AI + image upload), `account` (orders, workspaces, team-chat AI), `admin` (admin tools) |
-| Auth | Firebase Authentication, **Google sign-in only**. Every API call is verified with the user's Firebase ID token |
+| Backend | One Vercel serverless function, `api/jaltron.js` (AI + image upload). Everything else talks to the database directly from the browser, protected by `firestore.rules` |
+| Auth | Firebase Authentication, **Google sign-in only**. The API checks the user's login token against Google's public keys (no secret keys needed) |
 | Database | Firebase Firestore (rules in `firestore.rules`) |
 | File attachments | Appwrite Storage (REST, no SDK) |
 | Profile / cover images | ImgBB (uploaded through the API function, key stays server-side) |
 | AI models | Groq (`openai/gpt-oss-20b`) with automatic failover to Gemini (`gemini-3.5-flash-lite`) |
 | Subscriptions | Manual: users place an order in the app, contact you on Discord / pratr.vercel.app, and an admin approves it (30 days) |
-| Admin | `/admin.html` — orders, users, plans (admin accounts listed in `ADMIN_UIDS`) |
+| Admin | `/admin.html` — works directly on the database; admin accounts are listed in `firestore.rules` (`isAdmin`) and `admin.js` (`ADMINS`) |
 | Hosting | Vercel, deployed from GitHub |
 | Browser storage | **None.** No localStorage/sessionStorage anywhere. Everything lives in the account. |
 
@@ -45,50 +45,42 @@
 ├─ index.html  style.css  app.js  plans.js  favicon.png     the app
 ├─ admin.html  admin.js                                      admin page (/admin.html)
 ├─ api/
-│  ├─ _lib.js        shared server code: Firebase Admin, token check, AI, plan logic
-│  ├─ jaltron.js     POST /api/jaltron   AI + image upload
-│  ├─ account.js     POST /api/account   order, create workspace, team-chat AI
-│  └─ admin.js       POST /api/admin     admin tools (admin UIDs only)
+│  ├─ _lib.js        login-token check + AI providers
+│  └─ jaltron.js     POST /api/jaltron   AI + image upload
 ├─ firestore.rules   security rules (paste into the Firebase console)
 ├─ package.json      type: module + firebase-admin dependency
 ├─ .gitignore
 └─ README.md
 ```
 
-**Readable sources** (keep in `src/` in the repo and build from them): `index.html`, `admin.html`, `style.css`, `app.js`, `lib.js`, `admin.js`, `plans.js`. The `api/` files are shipped readable. `lib.js` (icons, markdown, PDF export, text cleanup) is merged into the built `app.js`.
+**Readable sources** (keep in `src/` in the repo and build from them): `index.html`, `admin.html`, `style.css`, `app.js`, `lib.js`, `admin.js`, `plans.js`. The `api/jaltron.js` and `api/_lib.js` are shipped readable. `lib.js` (icons, markdown, PDF export, text cleanup) is merged into the built `app.js`.
 
 ## 4. How it works
 
 ```
 Browser ──(Google sign-in)──► Firebase Auth
    │
-   ├──(realtime read/write)──► Firestore      notes, boards, chats, workspaces…
-   ├──(upload/delete files)──► Appwrite       attachments (direct from the browser)
-   └──(POST + ID token)──────► Vercel functions ─► Groq → Groq #2 → Gemini    AI
-                                              ├─► ImgBB                        images
-                                              └─► Firestore (Admin SDK)        plans, usage, orders, workspaces
+   ├──(realtime read/write)──► Firestore      notes, boards, chats, workspaces, plans, orders…
+   ├──(upload/delete files)──► Appwrite       attachments
+   └──(POST + login token)───► /api/jaltron ──► Groq → Groq #2 → Gemini (AI)  ·  ImgBB (images)
 ```
 
 - `app.js` is one module organised by `// ---------- section ----------` comments (auth, settings, navigation/home, workspaces, notes, attachments, AI chats, team chat, tasks, flashcards, board, focus timer, command palette, voice/preview, profile photo, plans, pickers, reader).
 - UI is plain DOM: `const $ = (id) => document.getElementById(id)`. Panels are `<section class="panel" id="p-NAME">`, nav buttons use `data-p="NAME"`, and `go(NAME)` switches them.
-- **Scope**: `scope === "me"` is the personal space (`u/{uid}`); otherwise it is a workspace id (`w/{id}`). `base()` returns the active document; notes, tasks, cards and team chat are its sub-collections. Realtime listeners are rebuilt in `setScope()`.
-- **Server-side enforcement**: the API verifies the user's Firebase ID token on every call. The plan, daily AI usage, orders and workspace creation are handled only by the server (`s/{uid}`, `o/{orderId}` and `w/` cannot be written from the browser). Attachment counters are checked by the security rules against the plan.
-- **AI calls** use `ai(prompt, system, max)` → `/api/jaltron`, then `tidy()` cleans the text (LaTeX → Unicode, odd spaces, `:emoji:` codes).
-- **Compact saving**: `pack(obj, isUpdate)` drops empty values (`""`, `false`, `null`, `[]`); on updates it becomes `deleteField()`. A missing field means the default.
+- **Scope**: `scope === "me"` is the personal space (`u/{uid}`); otherwise a workspace id (`w/{id}`). `base()` returns the active document; notes, tasks, cards and team chat are its sub-collections. Listeners are rebuilt in `setScope()`.
+- **Security lives in `firestore.rules`**: only admins can write a plan (`s/{uid}`); users can only create a pending order for themselves at the exact plan price; the daily AI counter and attachment counters can't exceed the plan's limits. The daily AI limit and the workspace limit are counted by the app.
+- **AI calls** use `ai(prompt, system, max)` → `/api/jaltron`, then `tidy()` cleans the text.
+- **Compact saving**: `pack(obj, isUpdate)` drops empty values; on updates it becomes `deleteField()`.
 - **Never show internals to users**: no mention of the database, IDs or how data is stored.
 
-### API contract (all `POST`, JSON, header `Authorization: Bearer <Firebase ID token>`)
+### API (`POST /api/jaltron`, JSON, header `Authorization: Bearer <Firebase ID token>`)
 
-| Endpoint | Body | Response |
-|---|---|---|
-| `/api/jaltron` | `{ prompt, system?, max? }` (`max` 300–4000, default 1500) | `{ reply, engine }` · `429` daily limit reached |
-| `/api/jaltron` | `{ action: "upload_image", imageBase64 }` | `{ url, thumb }` |
-| `/api/account` | `{ a: "order", plan }` | `{ id }` – places a pending order (max 3 pending) |
-| `/api/account` | `{ a: "ws", n }` | `{ id }` – creates a workspace within the plan limit |
-| `/api/account` | `{ a: "tai", w }` | `{ ok }` – posts an AI reply into workspace `w`'s team chat |
-| `/api/admin` | `{ a: "me" \| "stats" \| "orders" \| "users" \| "setplan" \| "approve" \| "cancel" \| "revoke", … }` | admin UIDs only, else `403` |
+| Body | Response |
+|---|---|
+| `{ prompt, system?, max? }` (`max` 300–4000, default 1500) | `{ reply, engine }` |
+| `{ action: "upload_image", imageBase64 }` | `{ url, thumb }` |
 
-AI failover order: Groq `GROQ_KEY` → Groq `GROQ_KEY2` → Gemini `GEMINI_KEY`. Errors: `400` bad input, `401` not signed in, `403` not allowed, `429` limit, `502` AI provider failed.
+Failover: Groq `GROQ_KEY` → Groq `GROQ_KEY2` → Gemini `GEMINI_KEY`. Errors: `400` bad input, `401` not signed in, `502` AI failed.
 
 ## 5. Data model (Firestore)
 
@@ -98,11 +90,11 @@ Field names are deliberately short. Empty values are not stored.
 u/{uid}                      user
    un    username (3–24, a-z 0-9 _, unique-checked by the app)
    ts    created (unix seconds)        ph   photo URL, or "0" = skipped/none
-   fu    attachment count    fb  attachment bytes
+   fu    attachment count    fb  attachment bytes   aid  IST date of last AI use   ain  AI requests that day
  u/{uid}/n   notes     u/{uid}/t  tasks     u/{uid}/k  board cards     u/{uid}/c  AI chats
-s/{uid}                      subscription + usage (written by the server only)
-   plan  "lite" | "plus" | "pro"   exp  valid until (unix s)   aid  IST date of last AI use   ain  AI requests that day
-o/{orderId}                  payment order (written by the server only)
+s/{uid}                      subscription (only admins can write)
+   plan  "lite" | "plus" | "pro"   exp  valid until (unix s)
+o/{orderId}                  order (users create their own pending order; admins approve/cancel)
    u uid · un username · p plan · a amount (paise) · s c(pending) / p(aid) / x(cancelled)
    ts created · pid payment reference · pa paid at · exp plan valid until · m 1 if added manually · by admin uid
 
@@ -121,7 +113,7 @@ w/{workspaceId}              workspace
 
 ## 6. Third-party accounts you need
 
-1. **Firebase** – create a project → Authentication → enable **Google** → Authorized domains: add your Vercel domain(s) and custom domain. Create Firestore (production mode) → paste `firestore.rules` → Publish. Copy the web-app config into `initializeApp({...})` in `app.js` and `admin.js` (client keys are public by design). Then Project settings → **Service accounts → Generate new private key**; paste the whole JSON as one line into the `FIREBASE_SERVICE_ACCOUNT` env var.
+1. **Firebase** – create a project → Authentication → enable **Google** → Authorized domains: add your Vercel domain(s) and custom domain. Create Firestore (production mode) → paste `firestore.rules` → Publish. Copy the web-app config into `initializeApp({...})` in `app.js` and `admin.js` (client keys are public by design).
 2. **Appwrite** – create a project and a Storage bucket. Put the endpoint, project id and bucket id in `AW` in `plans.js`. Add a **Web platform** with your Vercel hostname (CORS). Bucket: allow `create` for role *Any*, max file size ≥ 5 MB, extensions `pdf, png, jpg, jpeg, webp, txt, docx`.
 3. **ImgBB** – API key for profile photos and note cover images.
 4. **Groq** – one or two API keys; **Google AI Studio** – a Gemini key (final fallback). At least one is required.
@@ -135,14 +127,14 @@ w/{workspaceId}              workspace
 | Jaltron Plus | ₹49/mo | 100 | 4 MB | 250 MB | 150 | 10 |
 | Jaltron Pro | ₹99/mo | 300 | 5 MB | 600 MB | 500 | 50 |
 
-Edit limits and prices in `PLANS` (`plans.js`, used by both the app and the server). The attachment limits are also written into `firestore.rules` (`maxFiles`, `maxMb`) — keep both in sync. Free-plan PDF exports carry a "Made with Jaltron" footer.
+Edit limits and prices in `PLANS` (`plans.js`). The limits and prices are also written into `firestore.rules` (`maxFiles`, `maxMb`, `maxAi`, `orderOk`) — keep both in sync. Free-plan PDF exports carry a "Made with Jaltron" footer.
 
-**Buying a plan** – the Plans page shows a big notice: *talk in the Discord server or on PRATR.VERCEL.APP to buy*. After paying you, the user's flow is:
-1. On **Plans**, press **Order this plan** → the server creates a pending order `o/JAL-…` and the page lists it with its **order ID** (a user can have at most 3 pending orders).
+**Buying a plan** – the Plans page shows a big notice: *talk in the Discord server or on PRATR.VERCEL.APP to buy*. Then:
+1. On **Plans**, the user presses **Order this plan** → a pending order `o/JAL-…` is created and listed with its **order ID** (max 3 pending).
 2. The user sends you that order ID (Discord or the website) together with the payment.
-3. You open the admin page, search the order ID and press **Approve…** → the plan activates for **30 days** (`s/{uid}`); paying again for the same plan extends the current expiry. When the time runs out the user is back on Freemium.
+3. In the admin page search the order ID and press **Approve…** → the plan activates for **30 days** (`s/{uid}`); the same plan again extends the expiry. When time runs out the user is back on Freemium.
 
-**Admin page** – open `https://YOUR-DOMAIN/admin.html`, sign in with Google. If the account isn't an admin, the page shows its account ID — put it in `ADMIN_UIDS` (comma-separated) and redeploy.
+**Admin page** – open `https://YOUR-DOMAIN/admin.html`, sign in with Google. If the account isn't an admin, the page shows its account ID — add it to `ADMINS` in `admin.js` **and** to `isAdmin()` in `firestore.rules`, publish the rules and redeploy.
 - *Overview*: users, paid orders, revenue, active subscribers per plan.
 - *Orders*: search by order id, payment reference, username or uid; filter Pending / Paid / Cancelled. **Approve…** activates the plan (optionally record a payment reference such as a UPI ref); **Cancel** rejects a pending order; **Revoke** cancels a paid order and returns the user to Freemium.
 - *Users*: search by username or uid; **Set plan** grants any plan for N days (creates a `MAN-…` order for the record).
@@ -168,8 +160,6 @@ Edit limits and prices in `PLANS` (`plans.js`, used by both the app and the serv
 
    | Name | Purpose |
    |---|---|
-   | `FIREBASE_SERVICE_ACCOUNT` | service-account JSON on one line |
-   | `ADMIN_UIDS` | admin account ids, comma-separated |
    | `GROQ_KEY`, `GROQ_KEY2` (optional) | AI |
    | `GEMINI_KEY` (optional) | AI fallback |
    | `IMGBB_KEY` | image uploads |
@@ -220,7 +210,7 @@ cp src/plans.js plans.js
 
 **How to add an AI feature**: call `ai(prompt, system, max)` (counts toward the daily limit). For JSON output, ask for "ONLY a JSON array", parse defensively (see `parseCards`, which salvages truncated output), and raise `max` up to 4000.
 
-**Pitfalls**: the user-doc rule only validates `un`; keep Appwrite ids (`fl[].i`) in notes so files can be deleted with the note; file counters `fu`/`fb` are updated by the browser (and checked by the rules); the plan, AI usage and orders live in `s/` and `o/`, which only the server writes — never write them from the client.
+**Pitfalls**: the user-doc rule only validates `un`; keep Appwrite ids (`fl[].i`) in notes so files can be deleted with the note; the plan lives in `s/` and only admins can write it (rules); users may only create pending orders in `o/`; counters `fu`/`fb`/`aid`/`ain` are written by the browser and capped by the rules.
 
 ## 12. Troubleshooting
 
@@ -230,8 +220,8 @@ cp src/plans.js plans.js
 | "IMGBB_KEY is not configured" | Add `IMGBB_KEY` and redeploy |
 | `/api/jaltron` 404 | File must be `api/jaltron.js` at the repo root; redeploy |
 | API returns a syntax error about `export` | `package.json` needs `"type": "module"` |
-| API 500 "Something went wrong" | Check Vercel function logs; usually `FIREBASE_SERVICE_ACCOUNT` is missing or not valid one-line JSON |
-| "Not an admin" on `/admin.html` | Copy the account ID shown on that page into `ADMIN_UIDS` and redeploy |
+| AI says "Session expired" | Sign out and in again; check `FIREBASE_PROJECT_ID` if you changed Firebase project |
+| "This account isn't an admin" | Copy the account ID shown on `/admin.html` into `ADMINS` in `admin.js` and `isAdmin()` in `firestore.rules`; redeploy and publish the rules |
 | Plan didn't change after paying | Admin → Orders → search the order ID → **Approve…** (the order must still be pending) |
 | Google popup fails / "unauthorized domain" | Add the domain under Firebase → Authentication → Authorized domains |
 | "Missing or insufficient permissions" | Publish `firestore.rules`; check the collection is covered |

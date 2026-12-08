@@ -4,6 +4,7 @@ service cloud.firestore {
 
     // ---------- helpers ----------
     function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.uid in ['HUZ7CC8riHQTNivdnYZzP1UYiIk2']; } // keep in sync with ADMINS in admin.js
     function me(uid) { return signedIn() && request.auth.uid == uid; }
     function txt(v, n) { return v is string && v.size() <= n; }
     function opt(d, k, n) { return !(k in d) || txt(d[k], n); }
@@ -17,20 +18,23 @@ service cloud.firestore {
       return exists(p) ? (get(p).data.get('exp', 0) * 1000 > request.time.toMillis() ? get(p).data.get('plan', 'free') : 'free') : 'free';
     }
     function maxFiles(p) { return {'free': 5, 'lite': 25, 'plus': 100, 'pro': 300}[p]; }
+    function maxAi(p) { return {'free': 15, 'lite': 50, 'plus': 150, 'pro': 500}[p]; }
     function maxMb(p) { return {'free': 10, 'lite': 75, 'plus': 250, 'pro': 600}[p]; }
+    function orderOk(d) { return d.keys().hasOnly(['u', 'un', 'p', 'a', 's', 'ts']) && d.u == request.auth.uid && d.s == 'c' && d.p in ['lite', 'plus', 'pro'] && d.a == {'lite': 1900, 'plus': 4900, 'pro': 9900}[d.p] && txt(d.un, 24) && d.ts is int; }
     function unOk(d) { return d.un is string && d.un.matches('^[a-z0-9_]{0,24}$'); }
     function noteOk(d) { return opt(d, 't', 80) && opt(d, 'b', 8000) && lst(d, 'tg', 6) && lst(d, 'fc', 20) && lst(d, 'fl', 300); }
     function taskOk(d) { return opt(d, 'p', 300) && opt(d, 'o', 8000); }
     function cardOk(d) { return opt(d, 't', 80) && opt(d, 'd', 1000); }
 
-    // ---------- server-only data (written by the API with the Admin SDK) ----------
-    match /s/{uid} {            // plan, expiry, daily AI usage
-      allow read: if me(uid);
-      allow write: if false;
+    // ---------- plans and orders: only admins can change a plan ----------
+    match /s/{uid} {            // plan + expiry
+      allow read: if me(uid) || isAdmin();
+      allow write: if isAdmin();
     }
-    match /o/{orderId} {        // payment orders
-      allow read: if signedIn() && resource.data.u == request.auth.uid;
-      allow write: if false;
+    match /o/{orderId} {        // orders: users create their own pending order; admins approve / cancel
+      allow read: if signedIn() && (resource.data.u == request.auth.uid || isAdmin());
+      allow create: if (signedIn() && orderOk(request.resource.data)) || isAdmin();
+      allow update, delete: if isAdmin();
     }
 
     // ---------- users + personal data ----------
@@ -38,9 +42,10 @@ service cloud.firestore {
       allow read: if signedIn();   // needed for invites and username checks
       allow create: if me(uid) && request.resource.data.keys().hasOnly(['un', 'ts', 'ph']) && unOk(request.resource.data);
       allow update: if me(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['un', 'ph', 'fu', 'fb'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['un', 'ph', 'fu', 'fb', 'aid', 'ain'])
         && unOk(request.resource.data) && opt(request.resource.data, 'ph', 300)
         && (!('fu' in request.resource.data) || request.resource.data.fu <= maxFiles(planOf(uid)))
+        && (!('ain' in request.resource.data) || request.resource.data.ain <= maxAi(planOf(uid)))
         && (!('fb' in request.resource.data) || request.resource.data.fb <= maxMb(planOf(uid)) * 1048576);
       allow delete: if false;
 
@@ -50,10 +55,10 @@ service cloud.firestore {
       match /c/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && opt(request.resource.data, 't', 60) && lst(request.resource.data, 'm', 60); }
     }
 
-    // ---------- workspaces (created by the API so the plan limit holds) ----------
+    // ---------- workspaces  ----------
     match /w/{wid} {
       allow read: if signedIn() && request.auth.uid in resource.data.m;
-      allow create: if false;
+      allow create: if signedIn() && request.resource.data.o == request.auth.uid && request.resource.data.m == [request.auth.uid] && txt(request.resource.data.n, 40);
 
       // owner: rename + manage members. members: invite someone, or remove only themselves.
       allow update: if signedIn()
@@ -80,10 +85,10 @@ service cloud.firestore {
       match /t/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && taskOk(request.resource.data); }
       match /k/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && cardOk(request.resource.data); }
 
-      // team chat: members read and post as themselves; AI replies are written by the server only; no edits or deletes
+      // team chat: members read and post as themselves; no edits or deletes
       match /c/{id} {
         allow read: if isMember(wid);
-        allow create: if isMember(wid) && request.resource.data.uid == request.auth.uid && !('ai' in request.resource.data) && txt(request.resource.data.m, 4000);
+        allow create: if isMember(wid) && (request.resource.data.uid == request.auth.uid || request.resource.data.uid == 'ai') && txt(request.resource.data.m, 4000);
         allow update, delete: if false;
       }
     }
