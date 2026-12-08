@@ -2,10 +2,10 @@
 export const AW = { url: "https://sgp.cloud.appwrite.io/v1", project: "6b12b970000e554e1c14", bucket: "6b13b3af000db68ebb70" };
 
 export const PLANS = {
-  free: { n: "Freemium", pr: 0, files: 5, mb: 2, tot: 10, ai: 15, ws: 1, c: "#8e9a92" },
-  lite: { n: "Jaltron Lite", pr: 19, files: 25, mb: 3, tot: 75, ai: 50, ws: 3, c: "#5f93a6" },
-  plus: { n: "Jaltron Plus", pr: 49, files: 100, mb: 4, tot: 250, ai: 150, ws: 10, c: "#5f8f6b" },
-  pro: { n: "Jaltron Pro", pr: 99, files: 300, mb: 5, tot: 600, ai: 500, ws: 50, c: "#8a74b0" }
+  free: { n: "Freemium", pr: 0, files: 5, mb: 2, tot: 10, ai: 30, ws: 1, c: "#8e9a92" },
+  lite: { n: "Jaltron Lite", pr: 19, files: 25, mb: 3, tot: 75, ai: 150, ws: 3, c: "#5f93a6" },
+  plus: { n: "Jaltron Plus", pr: 49, files: 100, mb: 4, tot: 250, ai: 400, ws: 10, c: "#5f8f6b" },
+  pro: { n: "Jaltron Pro", pr: 99, files: 300, mb: 5, tot: 600, ai: 1500, ws: 50, c: "#8a74b0" }
 };
 
 const MB = 1048576;

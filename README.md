@@ -27,7 +27,7 @@
 - **Home** – greeting, stats, quick actions, focus timer (25/50/5 min), cards due soon, recent notes.
 - **Notes** – masonry cards, search, filters (All/Pinned/Written/AI), pin, tags, emoji icon, symbol picker, cover image, file attachments (PDF, PNG, JPG, WEBP, TXT, DOCX), Markdown preview, AI buttons (Improve, Expand, Summarize, Fix grammar, To tasks), a paged **book-style reader**, and PDF export. Note colours are automatic.
 - **Board** – Kanban (To do / In progress / Done) with drag-and-drop, priority, due date, assignee (in workspaces), and **AI plan** (goal → cards) / **AI subtasks**.
-- **AI Chats** – many chats, auto-saved, rename/delete, voice input, "use my notes as context", copy / regenerate / save reply as a note.
+- **AI Chats** – attach images, PDFs and text files (paperclip, or paste an image): the AI can describe photos, read text in images and summarize PDFs; files are saved with the chat. The AI can also act in the app: ask it to add a task/card (with dates like “tomorrow”), create a note, mark a task done, start the focus timer or make flashcards. Many chats, auto-saved, rename/delete, voice input, "use my notes as context", copy / regenerate / save reply as a note.
 - **Flashcards** – generate from a topic, pasted text, or a note. Options: 5/10/15/20 cards, difficulty, style (Q&A, term & definition, quiz), hints. Flip-card study mode with progress, got-it/review tracking, shuffle, and a summary. Decks can be saved (stored as notes).
 - **Tasks (background)** – hand the AI a job (Plan / Research / Write / Custom) and keep working; result lands in the list, optionally as a note. A corner pill shows running jobs.
 - **Workspaces + Team Chat** – create workspaces (left rail), invite people by username, shared notes/board/tasks, team chat with `@ai`.
@@ -77,7 +77,7 @@ Browser ──(Google sign-in)──► Firebase Auth
 
 | Body | Response |
 |---|---|
-| `{ prompt, system?, max? }` (`max` 300–4000, default 1500) | `{ reply, engine }` |
+| `{ prompt, system?, max?, files? }` (`max` 300–4000, default 1500; `files` = up to 3 × `{ id, t }` Appwrite file ids) | `{ reply, engine }` – with `files` the request goes to Gemini only (it can see images/PDFs; needs `GEMINI_KEY`) |
 | `{ action: "upload_image", imageBase64 }` | `{ url, thumb }` |
 
 Failover: Groq `GROQ_KEY` → Groq `GROQ_KEY2` → Gemini `GEMINI_KEY`. Errors: `400` bad input, `401` not signed in, `502` AI failed.
@@ -108,7 +108,7 @@ w/{workspaceId}              workspace
 | **Note** | `t` title · `b` body (Markdown, ≤8000) · `ic` emoji · `pin` · `img` cover URL · `fl` attachments `[{i: Appwrite file id, n name, s bytes, t mime, u uploader uid}]` · `tg` tags · `tag:"ai"` if AI-made · `fc` flashcards `[{q,a,h?}]` · `ts` created · `ed` edited · `by` author (workspaces only) · `col` legacy colour |
 | **Task** | `p` prompt · `k` type · `s` status `r`unning/`d`one/`e`rror · `o` output or error · `ts` · `dn` finished · `by` |
 | **Card** | `t` title · `d` details · `s` 0 todo/1 doing/2 done · `p` priority 0–2 · `du` due `YYYY-MM-DD` · `as` assignee username · `ts` · `by` |
-| **Chat** | `t` title · `m` `[{r:"u"\|"a", m}]` (last 60) · `ts` created · `up` updated |
+| **Chat** | `t` title · `m` `[{r:"u"\|"a", m, fl?}]` (last 60; `fl` = attachments `[{i,n,s,t}]`) · `ts` created · `up` updated |
 | **Team message** | `m` text · `u` sender name · `uid` sender uid (`"ai"` for AI) · `ai:1` · `ts` |
 
 ## 6. Third-party accounts you need
@@ -122,10 +122,10 @@ w/{workspaceId}              workspace
 
 | Plan | Price | Attachments | Per file | Storage | AI / day | Workspaces owned |
 |---|---|---|---|---|---|---|
-| Freemium | free | 5 | 2 MB | 10 MB | 15 | 1 |
-| Jaltron Lite | ₹19/mo | 25 | 3 MB | 75 MB | 50 | 3 |
-| Jaltron Plus | ₹49/mo | 100 | 4 MB | 250 MB | 150 | 10 |
-| Jaltron Pro | ₹99/mo | 300 | 5 MB | 600 MB | 500 | 50 |
+| Freemium | free | 5 | 2 MB | 10 MB | 30 | 1 |
+| Jaltron Lite | ₹19/mo | 25 | 3 MB | 75 MB | 150 | 3 |
+| Jaltron Plus | ₹49/mo | 100 | 4 MB | 250 MB | 400 | 10 |
+| Jaltron Pro | ₹99/mo | 300 | 5 MB | 600 MB | 1500 | 50 |
 
 Edit limits and prices in `PLANS` (`plans.js`). The limits and prices are also written into `firestore.rules` (`maxFiles`, `maxMb`, `maxAi`, `orderOk`) — keep both in sync. Free-plan PDF exports carry a "Made with Jaltron" footer.
 
@@ -207,6 +207,8 @@ cp src/plans.js plans.js
 **How to add a panel**: add `<button data-p="x">` in `#nav`, a `<section class="panel" id="p-x">` in `<main>`, an icon in `lib.js` (`P` map), and (optionally) an entry in `cmdItems`. `go()` handles the rest.
 
 **How to add stored data**: add a sub-collection under `base()`, subscribe in `setScope()` (and unsubscribe via `unsubs`), render in its own function, write with `pack()`, then **extend `firestore.rules`** (member read-write for `w/`, owner-only for `u/`). Without a rule the app shows permission errors.
+
+**AI actions in chat**: the chat system prompt (`ACT` in `app.js`) tells the model to end its reply with lines like `[[ACTION {"do":"card","t":"…","du":"YYYY-MM-DD"}]]`. `doActions()` parses them, runs them (`card`, `note`, `done`, `timer`, `deck`), strips them from the visible text and appends ✅ confirmations. To add an action, document it in `ACT` and handle it in `doActions()`. Regenerate does not re-run actions.
 
 **How to add an AI feature**: call `ai(prompt, system, max)` (counts toward the daily limit). For JSON output, ask for "ONLY a JSON array", parse defensively (see `parseCards`, which salvages truncated output), and raise `max` up to 4000.
 

@@ -18,7 +18,7 @@ service cloud.firestore {
       return exists(p) ? (get(p).data.get('exp', 0) * 1000 > request.time.toMillis() ? get(p).data.get('plan', 'free') : 'free') : 'free';
     }
     function maxFiles(p) { return {'free': 5, 'lite': 25, 'plus': 100, 'pro': 300}[p]; }
-    function maxAi(p) { return {'free': 15, 'lite': 50, 'plus': 150, 'pro': 500}[p]; }
+    function maxAi(p) { return {'free': 30, 'lite': 150, 'plus': 400, 'pro': 1500}[p]; }
     function maxMb(p) { return {'free': 10, 'lite': 75, 'plus': 250, 'pro': 600}[p]; }
     function orderOk(d) { return d.keys().hasOnly(['u', 'un', 'p', 'a', 's', 'ts']) && d.u == request.auth.uid && d.s == 'c' && d.p in ['lite', 'plus', 'pro'] && d.a == {'lite': 1900, 'plus': 4900, 'pro': 9900}[d.p] && txt(d.un, 24) && d.ts is int; }
     function unOk(d) { return d.un is string && d.un.matches('^[a-z0-9_]{0,24}$'); }
