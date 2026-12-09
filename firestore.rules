@@ -22,7 +22,8 @@ service cloud.firestore {
     function maxMb(p) { return {'free': 10, 'lite': 75, 'plus': 250, 'pro': 600}[p]; }
     function orderOk(d) { return d.keys().hasOnly(['u', 'un', 'p', 'a', 's', 'ts']) && d.u == request.auth.uid && d.s == 'c' && d.p in ['lite', 'plus', 'pro'] && d.a == {'lite': 1900, 'plus': 4900, 'pro': 9900}[d.p] && txt(d.un, 24) && d.ts is int; }
     function unOk(d) { return d.un is string && d.un.matches('^[a-z0-9_]{0,24}$'); }
-    function noteOk(d) { return opt(d, 't', 80) && opt(d, 'b', 8000) && lst(d, 'tg', 6) && lst(d, 'fc', 20) && lst(d, 'fl', 300); }
+    function noteOk(d) { return opt(d, 't', 80) && opt(d, 'b', 8000) && opt(d, 'al', 40) && lst(d, 'tg', 6) && lst(d, 'fc', 20) && lst(d, 'fl', 300); }
+    function albumOk(d) { return opt(d, 'n', 40) && opt(d, 'e', 8) && opt(d, 'cv', 300); }
     function taskOk(d) { return opt(d, 'p', 300) && opt(d, 'o', 8000); }
     function cardOk(d) { return opt(d, 't', 80) && opt(d, 'd', 1000); }
 
@@ -50,6 +51,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /n/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && noteOk(request.resource.data); }
+      match /a/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && albumOk(request.resource.data); }
       match /t/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && taskOk(request.resource.data); }
       match /k/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && cardOk(request.resource.data); }
       match /c/{id} { allow read, delete: if me(uid); allow create, update: if me(uid) && opt(request.resource.data, 't', 60) && lst(request.resource.data, 'm', 60); }
@@ -82,6 +84,7 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.o == request.auth.uid;
 
       match /n/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && noteOk(request.resource.data); }
+      match /a/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && albumOk(request.resource.data); }
       match /t/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && taskOk(request.resource.data); }
       match /k/{id} { allow read, delete: if isMember(wid); allow create, update: if isMember(wid) && cardOk(request.resource.data); }
 

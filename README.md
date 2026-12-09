@@ -25,9 +25,10 @@
 ## 2. Features (what users see)
 
 - **Home** – greeting, stats, quick actions, focus timer (25/50/5 min), cards due soon, recent notes.
-- **Notes** – masonry cards, search, filters (All/Pinned/Written/AI), pin, tags, emoji icon, symbol picker, cover image, file attachments (PDF, PNG, JPG, WEBP, TXT, DOCX), Markdown preview, AI buttons (Improve, Expand, Summarize, Fix grammar, To tasks), a paged **book-style reader**, and PDF export. Note colours are automatic.
+- **Notes studio** – a three-pane notes app: a **library** (All, Pinned, Recent, AI notes, Flashcard decks, With files, Unfiled, Trash) plus **albums** (a cover + collage, drag notes onto them) and **#tags**; a note **list** (list / cards / photo-album gallery view, search, sort); and an **inline editor** that autosaves (title, emoji, album, tags, cover, attachments, Markdown toolbar, preview, book reader, export to PDF/DOCX/HTML/TXT/MD, duplicate, Trash). **Ask AI** docks Jaltron next to the note: quick actions (summarize, improve, grammar, continue, checklist, ideas, titles, flashcards, tasks) and free chat that can edit the note (with undo). Note conversations are saved as chats (`nt` = note id). On narrow screens the three panes become a drill-down (Library → List → Editor).
 - **Board** – Kanban (To do / In progress / Done) with drag-and-drop, priority, due date, assignee (in workspaces), and **AI plan** (goal → cards) / **AI subtasks**.
 - **AI Chats** – attach images, PDFs and text files (paperclip, or paste an image): the AI can describe photos, read text in images and summarize PDFs; files are saved with the chat. The AI can also act in the app: ask it to add a task/card (with dates like “tomorrow”), create a note, mark a task done, start the focus timer or make flashcards. Many chats, auto-saved, rename/delete, voice input, "use my notes as context", copy / regenerate / save reply as a note.
+- **Tools** – a tool hub: grammar & spelling, paraphraser, tone changer, shorten/expand, summarizer, translator, explain simply, email writer, titles & hashtags, code helper, text → Board tasks, image/PDF → text (OCR); file converters (PNG/JPG/WEBP + resize, images → PDF, DOCX → text, text → DOCX/PDF/HTML/TXT/MD, CSV ⇄ JSON, Markdown → HTML) that run in the browser; and utilities (word counter, case converter, line tools, JSON formatter, Base64, URL encode, generators).
 - **Flashcards** – generate from a topic, pasted text, or a note. Options: 5/10/15/20 cards, difficulty, style (Q&A, term & definition, quiz), hints. Flip-card study mode with progress, got-it/review tracking, shuffle, and a summary. Decks can be saved (stored as notes).
 - **Tasks (background)** – hand the AI a job (Plan / Research / Write / Custom) and keep working; result lands in the list, optionally as a note. A corner pill shows running jobs.
 - **Workspaces + Team Chat** – create workspaces (left rail), invite people by username, shared notes/board/tasks, team chat with `@ai`.
@@ -91,7 +92,7 @@ u/{uid}                      user
    un    username (3–24, a-z 0-9 _, unique-checked by the app)
    ts    created (unix seconds)        ph   photo URL, or "0" = skipped/none
    fu    attachment count    fb  attachment bytes   aid  IST date of last AI use   ain  AI requests that day
- u/{uid}/n   notes     u/{uid}/t  tasks     u/{uid}/k  board cards     u/{uid}/c  AI chats
+ u/{uid}/n   notes     u/{uid}/t  tasks     u/{uid}/k  board cards     u/{uid}/c  AI chats     u/{uid}/a  albums
 s/{uid}                      subscription (only admins can write)
    plan  "lite" | "plus" | "pro"   exp  valid until (unix s)
 o/{orderId}                  order (users create their own pending order; admins approve/cancel)
@@ -105,7 +106,8 @@ w/{workspaceId}              workspace
 
 | Doc | Fields |
 |---|---|
-| **Note** | `t` title · `b` body (Markdown, ≤8000) · `ic` emoji · `pin` · `img` cover URL · `fl` attachments `[{i: Appwrite file id, n name, s bytes, t mime, u uploader uid}]` · `tg` tags · `tag:"ai"` if AI-made · `fc` flashcards `[{q,a,h?}]` · `ts` created · `ed` edited · `by` author (workspaces only) · `col` legacy colour |
+| **Album** | `n` name · `e` emoji · `cv` cover url · `ts` (collection `a`, personal or workspace) |
+| **Note** | `al` album id · `dl` moved to Trash at (unix s) · `t` title · `b` body (Markdown, ≤8000) · `ic` emoji · `pin` · `img` cover URL · `fl` attachments `[{i: Appwrite file id, n name, s bytes, t mime, u uploader uid}]` · `tg` tags · `tag:"ai"` if AI-made · `fc` flashcards `[{q,a,h?}]` · `ts` created · `ed` edited · `by` author (workspaces only) · `col` legacy colour |
 | **Task** | `p` prompt · `k` type · `s` status `r`unning/`d`one/`e`rror · `o` output or error · `ts` · `dn` finished · `by` |
 | **Card** | `t` title · `d` details · `s` 0 todo/1 doing/2 done · `p` priority 0–2 · `du` due `YYYY-MM-DD` · `as` assignee username · `ts` · `by` |
 | **Chat** | `t` title · `m` `[{r:"u"\|"a", m, fl?}]` (last 60; `fl` = attachments `[{i,n,s,t}]`) · `ts` created · `up` updated |
@@ -207,6 +209,8 @@ cp src/plans.js plans.js
 **How to add a panel**: add `<button data-p="x">` in `#nav`, a `<section class="panel" id="p-x">` in `<main>`, an icon in `lib.js` (`P` map), and (optionally) an entry in `cmdItems`. `go()` handles the rest.
 
 **How to add stored data**: add a sub-collection under `base()`, subscribe in `setScope()` (and unsubscribe via `unsubs`), render in its own function, write with `pack()`, then **extend `firestore.rules`** (member read-write for `w/`, owner-only for `u/`). Without a rule the app shows permission errors.
+
+**Tools**: every tool is an entry in the `TL` array in `app.js` (`k` id, `g` group, `n` name, `e` emoji, `d` description, `o` option selects, `f` file-input accept, `live` runs while typing, `noin` needs no input, `r(text, opts, files)` returns a string or `{ t, files: [{name, blob}] }`). AI tools wrap `ai()` via the `A()` helper. DOCX/ZIP/PDF are built by small helpers (`zipBlob`, `docxBlob`, `unzipOne`, `imgsPdf`) with no libraries. To add a tool, add an entry to `TL`.
 
 **AI actions in chat**: the chat system prompt (`ACT` in `app.js`) tells the model to end its reply with lines like `[[ACTION {"do":"card","t":"…","du":"YYYY-MM-DD"}]]`. `doActions()` parses them, runs them (`card`, `note`, `done`, `timer`, `deck`), strips them from the visible text and appends ✅ confirmations. To add an action, document it in `ACT` and handle it in `doActions()`. Regenerate does not re-run actions.
 
